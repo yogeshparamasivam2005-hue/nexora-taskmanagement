@@ -81,6 +81,7 @@
   background-color: #475569 !important;
 }
 .tf-dark .bg-indigo-50,
+.tf-dark .bg-indigo-50\/35,
 .tf-dark .bg-indigo-50\/70 {
   background-color: rgba(49, 46, 129, 0.45) !important;
 }

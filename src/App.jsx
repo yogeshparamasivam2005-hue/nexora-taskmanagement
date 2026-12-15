@@ -4567,7 +4567,12 @@ function ProjectsMasterView({
                             {t.workDoneTime ? formatDurationLabel(t.workDoneTime) : '—'}
                           </td>
                           <td className="px-4 py-3">
-                            <StatusBadge status={t.status} />
+                            <div className="flex flex-wrap items-center gap-1.5">
+                        <StatusBadge status={t.status} />
+                        {t.approvalStatus && (
+                          <StatusBadge status={t.approvalStatus} />
+                        )}
+                      </div>
                           </td>
                         </tr>
                       ))}
@@ -5054,7 +5059,10 @@ function TaskManagementView({
                     )}
                   </td>
                   <td className="px-5 py-3.5">
-                    <StatusBadge status={t.status} />
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <StatusBadge status={t.status} />
+                      {t.approvalStatus && <StatusBadge status={t.approvalStatus} />}
+                    </div>
                   </td>
                   <td className="px-5 py-3.5 text-right whitespace-nowrap">
                     <div className="inline-flex items-center justify-end gap-1.5">
@@ -5340,6 +5348,7 @@ function TaskDetailsDrawer({ task, project, currentUser, onClose, onTaskStatusCh
               {safeText(task.code)}
             </span>
             <StatusBadge status={task.status} />
+            {task.approvalStatus && <StatusBadge status={task.approvalStatus} />}
             <PriorityBadge priority={task.priority} />
           </div>
           <button type="button" onClick={onClose} className="p-1.5 text-slate-400 hover:bg-slate-100 rounded-lg">
@@ -7053,7 +7062,12 @@ function ReportsView({ currentUser, clients = [], projects = [], tasks = [], eme
                       )}
                     </td>
                     <td className="px-5 py-3.5">
-                      <StatusBadge status={t.status} />
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <StatusBadge status={t.status} />
+                        {t.approvalStatus && (
+                          <StatusBadge status={t.approvalStatus} />
+                        )}
+                      </div>
                     </td>
                   </tr>
                 );
@@ -8482,14 +8496,18 @@ function NexoraAiAssistant({
 function NotificationsScreenView({
   currentUser,
   notifications = [],
+  tasks = [],
   onMarkRead,
   onMarkAllRead,
   onApproveEmergency,
   onRejectEmergency,
+  onApproveTaskFromNotif,
+  onRejectTaskFromNotif,
   onCloseTaskFromNotif,
   onOpenTaskDrawer
 }) {
   const safeList = Array.isArray(notifications) ? notifications : [];
+  const safeTasks = Array.isArray(tasks) ? tasks : [];
   const [filterStatus, setFilterStatus] = useState('ALL');
   const [filterType, setFilterType] = useState('ALL');
   const [search, setSearch] = useState('');
@@ -8605,11 +8623,20 @@ function NotificationsScreenView({
               !n.resolved &&
               isAdminOrTL;
 
-            const isTaskSolution =
-              (n.type === 'task_solution' ||
-                safeText(n.title).toLowerCase().includes('solution provided')) &&
-              !n.resolved &&
-              isAdminOrTL;
+            const linkedTask = safeTasks.find((t) => t.id === n.refId || t.code === n.refId);
+            const isTaskSolutionNotif =
+              n.type === 'task_solution' ||
+              safeText(n.title).toLowerCase().includes('solution provided');
+            const isTaskSolution = isTaskSolutionNotif && !n.resolved && isAdminOrTL;
+            const taskReviewState = n.reviewStatus || linkedTask?.approvalStatus;
+            const canReviewSubmittedTask =
+              isTaskSolution &&
+              linkedTask?.status !== 'Close' &&
+              taskReviewState !== 'Approved' &&
+              taskReviewState !== 'Rejected';
+            const canCloseSubmittedTask =
+              isTaskSolution &&
+              (linkedTask ? linkedTask.status === 'Solution Provided' || taskReviewState === 'Approved' : true);
 
             const isTaskRef = safeText(n.refId).startsWith('TSK-');
 
@@ -8648,9 +8675,19 @@ function NotificationsScreenView({
                         </span>
                       )}
                       <span className="text-[11px] text-slate-400">• {safeText(n.time)}</span>
-                      {n.resolved && (
+                      {taskReviewState === 'Approved' && (
                         <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
-                          Resolved
+                          Approved
+                        </span>
+                      )}
+                      {taskReviewState === 'Rejected' && (
+                        <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold">
+                          Rejected
+                        </span>
+                      )}
+                      {n.resolved && taskReviewState !== 'Rejected' && (
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                          {linkedTask?.status === 'Close' ? 'Closed' : 'Resolved'}
                         </span>
                       )}
                     </div>
@@ -8678,13 +8715,32 @@ function NotificationsScreenView({
                     </>
                   )}
 
-                  {isTaskSolution && (
+                  {canReviewSubmittedTask && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => onApproveTaskFromNotif?.(n.refId, n.id)}
+                        className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+                      >
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onRejectTaskFromNotif?.(n.refId, n.id)}
+                        className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
+                      >
+                        Reject
+                      </button>
+                    </>
+                  )}
+
+                  {canCloseSubmittedTask && (
                     <button
                       type="button"
                       onClick={() => onCloseTaskFromNotif?.(n.refId, 'Close')}
-                      className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+                      className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
                     >
-                      Verify &amp; Close Task
+                      Close Task
                     </button>
                   )}
 
@@ -9042,9 +9098,35 @@ export default function App() {
 
   const safeNotifications = Array.isArray(notifications) ? notifications : [];
 
+  const subordinateIds = useMemo(() => {
+    if (!currentUser || currentUser.role !== 'Manager') return new Set();
+    return new Set(
+      (Array.isArray(employees) ? employees : [])
+        .filter(
+          (e) =>
+            e.managerId === currentUser.employeeId ||
+            safeText(e.managerName).toLowerCase() === safeText(currentUser.fullName).toLowerCase()
+        )
+        .map((e) => e.id)
+    );
+  }, [employees, currentUser]);
+
   const myNotifications = useMemo(() => {
     if (!currentUser || !notificationsEnabled) return [];
     if (currentUser.role === 'Admin') return safeNotifications;
+    if (currentUser.role === 'Manager') {
+      return safeNotifications.filter(
+        (n) =>
+          (n.targetRole === 'Manager' &&
+            (!n.targetEmployeeId || n.targetEmployeeId === currentUser.employeeId)) ||
+          (n.targetRole === 'Team Leader' &&
+            (!n.targetEmployeeId ||
+              n.targetEmployeeId === currentUser.employeeId ||
+              n.targetManagerId === currentUser.employeeId ||
+              subordinateIds.has(n.targetEmployeeId))) ||
+          (n.targetRole === 'Employee' && n.targetEmployeeId === currentUser.employeeId)
+      );
+    }
     if (currentUser.role === 'Team Leader') {
       return safeNotifications.filter(
         (n) =>
@@ -9055,7 +9137,7 @@ export default function App() {
     return safeNotifications.filter(
       (n) => n.targetRole === 'Employee' && n.targetEmployeeId === currentUser.employeeId
     );
-  }, [safeNotifications, currentUser, notificationsEnabled]);
+  }, [safeNotifications, currentUser, notificationsEnabled, subordinateIds]);
 
   const unreadCount = useMemo(() => myNotifications.filter((n) => !n.read).length, [myNotifications]);
 
@@ -9152,8 +9234,12 @@ export default function App() {
       const workDone = minutesToHHMM(elapsedMins);
       patch.solutionProvidedAt = nowClock;
       patch.workDoneTime = workDone;
+      patch.approvalStatus = 'Pending Approval';
 
       const proj = (Array.isArray(projects) ? projects : []).find((p) => p.id === targetTask.projectId);
+      const tlEmp = (Array.isArray(employees) ? employees : []).find(
+        (e) => e.id === (proj?.projectManagerId || 'EMP-101')
+      );
       setNotifications((prev) => [
         {
           id: `NTF-${Date.now()}`,
@@ -9161,6 +9247,7 @@ export default function App() {
           refId: targetTask.id,
           targetRole: 'Team Leader',
           targetEmployeeId: proj?.projectManagerId || 'EMP-101',
+          targetManagerId: tlEmp?.managerId || '',
           title: `Solution Provided (${safeText(targetTask.code)})`,
           message: `${safeText(targetTask.assigneeName)} provided solution for "${safeText(targetTask.title)}" (Expected: ${safeText(targetTask.expectedTime)} • Work Done: ${workDone}).`,
           time: nowClock,
@@ -9176,17 +9263,107 @@ export default function App() {
         `Submitted solution for "${safeText(targetTask.title)}" (Work Done: ${workDone}).`
       );
     } else if (nextStatus === 'Close') {
-      setNotifications((prev) =>
-        (Array.isArray(prev) ? prev : []).map((n) =>
+      patch.closedAt = nowClock;
+      patch.closedBy = safeText(currentUser?.fullName || currentUser?.username, 'Manager');
+      setNotifications((prev) => [
+        ...(Array.isArray(prev) ? prev : []).map((n) =>
           n.refId === targetTask.id ? { ...n, resolved: true, read: true } : n
-        )
-      );
+        ),
+        {
+          id: `NTF-${Date.now() + 1}`,
+          type: 'task_closed',
+          refId: targetTask.id,
+          targetRole: 'Employee',
+          targetEmployeeId: targetTask.assigneeId,
+          title: `Task Closed (${safeText(targetTask.code)})`,
+          message: `${safeText(currentUser?.fullName || 'Manager')} closed "${safeText(targetTask.title)}".`,
+          time: nowClock,
+          read: false,
+          resolved: true
+        }
+      ]);
       recordActivity('Tasks', 'Task Closed', targetTask.code, `Verified and closed "${safeText(targetTask.title)}".`);
     }
 
     setTasks((prev) =>
       (Array.isArray(prev) ? prev : []).map((t) => (t.id === taskId ? { ...t, ...patch } : t))
     );
+  };
+
+  const handleApproveSubmittedTask = (taskId, notifId) => {
+    const nowClock = formatClockNow();
+    const targetTask = (Array.isArray(tasks) ? tasks : []).find((t) => t.id === taskId || t.code === taskId);
+    if (!targetTask) return;
+    const reviewer = safeText(currentUser?.fullName || currentUser?.username, 'Manager');
+
+    setTasks((prev) =>
+      (Array.isArray(prev) ? prev : []).map((t) =>
+        t.id === targetTask.id
+          ? { ...t, approvalStatus: 'Approved', reviewedBy: reviewer, reviewedAt: nowClock }
+          : t
+      )
+    );
+    setNotifications((prev) => [
+      ...(Array.isArray(prev) ? prev : []).map((n) =>
+        n.id === notifId || (n.refId === targetTask.id && n.type === 'task_solution')
+          ? { ...n, read: true, reviewStatus: 'Approved' }
+          : n
+      ),
+      {
+        id: `NTF-${Date.now()}`,
+        type: 'task_reviewed',
+        refId: targetTask.id,
+        targetRole: 'Employee',
+        targetEmployeeId: targetTask.assigneeId,
+        title: `Task Approved (${safeText(targetTask.code)})`,
+        message: `${reviewer} approved your submitted solution for "${safeText(targetTask.title)}".`,
+        time: nowClock,
+        read: false,
+        resolved: true
+      }
+    ]);
+    recordActivity('Tasks', 'Task Approved', targetTask.code, `Approved submitted task "${safeText(targetTask.title)}".`);
+  };
+
+  const handleRejectSubmittedTask = (taskId, notifId) => {
+    const nowClock = formatClockNow();
+    const targetTask = (Array.isArray(tasks) ? tasks : []).find((t) => t.id === taskId || t.code === taskId);
+    if (!targetTask) return;
+    const reviewer = safeText(currentUser?.fullName || currentUser?.username, 'Manager');
+
+    setTasks((prev) =>
+      (Array.isArray(prev) ? prev : []).map((t) =>
+        t.id === targetTask.id
+          ? {
+              ...t,
+              status: 'Processing',
+              approvalStatus: 'Rejected',
+              reviewedBy: reviewer,
+              reviewedAt: nowClock
+            }
+          : t
+      )
+    );
+    setNotifications((prev) => [
+      ...(Array.isArray(prev) ? prev : []).map((n) =>
+        n.id === notifId || (n.refId === targetTask.id && n.type === 'task_solution')
+          ? { ...n, resolved: true, read: true, reviewStatus: 'Rejected' }
+          : n
+      ),
+      {
+        id: `NTF-${Date.now()}`,
+        type: 'task_reviewed',
+        refId: targetTask.id,
+        targetRole: 'Employee',
+        targetEmployeeId: targetTask.assigneeId,
+        title: `Task Rejected (${safeText(targetTask.code)})`,
+        message: `${reviewer} rejected the submitted solution for "${safeText(targetTask.title)}". Please review and resubmit.`,
+        time: nowClock,
+        read: false,
+        resolved: true
+      }
+    ]);
+    recordActivity('Tasks', 'Task Rejected', targetTask.code, `Rejected submitted task "${safeText(targetTask.title)}" for rework.`);
   };
 
   const handleCreateTask = (data) => {
@@ -9820,6 +9997,7 @@ export default function App() {
               <NotificationsScreenView
                 currentUser={currentUser}
                 notifications={myNotifications}
+                tasks={tasks}
                 onMarkRead={(id) =>
                   setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)))
                 }
@@ -9828,6 +10006,8 @@ export default function App() {
                 }
                 onApproveEmergency={handleApproveEmergency}
                 onRejectEmergency={handleRejectEmergency}
+                onApproveTaskFromNotif={handleApproveSubmittedTask}
+                onRejectTaskFromNotif={handleRejectSubmittedTask}
                 onCloseTaskFromNotif={handleTaskStatusChange}
                 onOpenTaskDrawer={(taskId) => setSelectedTaskId(taskId)}
               />
