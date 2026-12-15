@@ -9594,8 +9594,8 @@ function NexoraRobotAvatar({ thinking = false, smiling = false, size = 'md', bot
             background: brandGradient,
             boxShadow: '0 0 14px var(--tf-primary, #4f46e5)'
           }}
-          className={`absolute -left-2.5 top-1/2 -translate-y-1/2 rounded-full border-2 border-white ${
-            isSmall ? 'w-2.5 h-4' : 'w-4 h-9'
+          className={`absolute top-1/2 -translate-y-1/2 rounded-full border-2 border-white ${
+            isSmall ? '-left-1.5 w-2 h-4' : '-left-2.5 w-4 h-9'
           }`}
         />
         <span
@@ -9604,8 +9604,8 @@ function NexoraRobotAvatar({ thinking = false, smiling = false, size = 'md', bot
             background: brandGradient,
             boxShadow: '0 0 14px var(--tf-secondary, #0d9488)'
           }}
-          className={`absolute -right-2.5 top-1/2 -translate-y-1/2 rounded-full border-2 border-white ${
-            isSmall ? 'w-2.5 h-4' : 'w-4 h-9'
+          className={`absolute top-1/2 -translate-y-1/2 rounded-full border-2 border-white ${
+            isSmall ? '-right-1.5 w-2 h-4' : '-right-2.5 w-4 h-9'
           }`}
         />
 
@@ -9899,19 +9899,21 @@ function NexoraAiAssistant({
                 background:
                   'linear-gradient(135deg, var(--tf-primary, #4f46e5), var(--tf-secondary, #0d9488))'
               }}
-              className="px-4 py-3 text-white flex items-center justify-between gap-2"
+              className="pl-5 pr-4 py-3 text-white flex items-center justify-between gap-3"
             >
-              <div className="flex items-center gap-2.5">
-                <NexoraRobotAvatar thinking={thinking} smiling={false} size="sm" />
-                <div>
-                  <div className="text-sm font-extrabold leading-tight">Nexora AI Assistant</div>
-                  <div className="text-[11px] text-white/85">Usually replies instantly</div>
+              <div className="flex items-center gap-4 min-w-0">
+                <div className="shrink-0 pl-1">
+                  <NexoraRobotAvatar thinking={thinking} smiling={false} size="sm" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm font-extrabold leading-tight truncate">Nexora AI Assistant</div>
+                  <div className="text-[11px] text-white/85 mt-0.5 truncate">Usually replies instantly</div>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => updateOpenState(false)}
-                className="p-1.5 rounded-lg hover:bg-white/15 text-white cursor-pointer"
+                className="p-1.5 rounded-lg hover:bg-white/15 text-white shrink-0 cursor-pointer"
               >
                 <Icon name="x" className="w-4 h-4" />
               </button>
