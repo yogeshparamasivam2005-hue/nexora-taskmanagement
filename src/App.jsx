@@ -73,6 +73,7 @@ const STORAGE_KEYS = {
   SERIALS: 'tf_serials_v3',
   NOTIFICATIONS: 'tf_notifications_v3',
   ACTIVITY_LOGS: 'tf_activity_logs_v3',
+  RESCHEDULE_LOGS: 'tf_reschedule_logs_v3',
   SNAPSHOT: 'tf_master_snapshot_v3'
 };
 
@@ -349,6 +350,7 @@ const USER_AUTH_MODULES = [
   { key: 'activity_log', label: 'Activity Log', group: 'Core Screens' },
   { key: 'reports', label: 'Reports (Main Hub)', group: 'Report Screens' },
   { key: 'report_tasks', label: 'Task Execution Report', group: 'Report Screens', indent: true },
+  { key: 'report_rescheduled', label: 'Reschedule Report', group: 'Report Screens', indent: true },
   { key: 'report_projects', label: 'Project Report', group: 'Report Screens', indent: true },
   { key: 'report_completed_projects', label: 'Completed Projects Report', group: 'Report Screens', indent: true },
   { key: 'report_clients', label: 'Client Report', group: 'Report Screens', indent: true },
@@ -383,6 +385,7 @@ function buildRolePermissions(role) {
         k === 'company_departments' ||
         k === 'reports' ||
         k === 'report_tasks' ||
+        k === 'report_rescheduled' ||
         k === 'report_projects' ||
         k === 'report_completed_projects' ||
         k === 'report_clients' ||
@@ -411,6 +414,7 @@ function buildRolePermissions(role) {
         k === 'company_employees' ||
         k === 'reports' ||
         k === 'report_tasks' ||
+        k === 'report_rescheduled' ||
         k === 'report_projects' ||
         k === 'report_completed_projects' ||
         k === 'report_clients' ||
@@ -435,6 +439,7 @@ function buildRolePermissions(role) {
         'activity_log',
         'reports',
         'report_tasks',
+        'report_rescheduled',
         'report_projects',
         'report_completed_projects',
         'report_clients',
@@ -1445,6 +1450,20 @@ function formatClockNow() {
   return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 }
 
+function formatExactDateTime(dateInput = new Date()) {
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  if (Number.isNaN(d.getTime())) return '—';
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yyyy = d.getFullYear();
+  const timeStr = d.toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true
+  });
+  return `${dd}-${mm}-${yyyy}, ${timeStr}`;
+}
+
 function formatTodayPill() {
   return new Date().toLocaleDateString('en-GB', {
     weekday: 'short',
@@ -1473,7 +1492,43 @@ function processAndTrimLogo(dataUrl, callback) {
       canvas.height = h;
       const ctx = canvas.getContext('2d');
       ctx.drawImage(img, 0, 0, w, h);
-      const { data } = ctx.getImageData(0, 0, w, h);
+      const imageData = ctx.getImageData(0, 0, w, h);
+      const { data } = imageData;
+
+      // Detect opaque light/white background sheet from border corners
+      const cornerCoords = [
+        [0, 0],
+        [w - 1, 0],
+        [0, h - 1],
+        [w - 1, h - 1],
+      ];
+      const lightCorners = cornerCoords
+        .map(([cx, cy]) => {
+          const i = (cy * w + cx) * 4;
+          const r = data[i], g = data[i + 1], b = data[i + 2], a = data[i + 3];
+          const sat = Math.max(r, g, b) - Math.min(r, g, b);
+          return a > 200 && r > 205 && g > 205 && b > 205 && sat < 28 ? [r, g, b] : null;
+        })
+        .filter(Boolean);
+
+      if (lightCorners.length >= 3) {
+        const bgR = lightCorners.reduce((s, c) => s + c[0], 0) / lightCorners.length;
+        const bgG = lightCorners.reduce((s, c) => s + c[1], 0) / lightCorners.length;
+        const bgB = lightCorners.reduce((s, c) => s + c[2], 0) / lightCorners.length;
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i + 3] === 0) continue;
+          const r = data[i], g = data[i + 1], b = data[i + 2];
+          const sat = Math.max(r, g, b) - Math.min(r, g, b);
+          const dist = Math.hypot(r - bgR, g - bgG, b - bgB);
+          if (dist < 34 && sat < 28 && r > 195 && g > 195 && b > 195) {
+            data[i + 3] = 0;
+          } else if (dist < 54 && sat < 26 && r > 180 && g > 180 && b > 180) {
+            // Soft feather along edge pixels next to removed light background
+            data[i + 3] = Math.round(data[i + 3] * ((dist - 34) / 20));
+          }
+        }
+        ctx.putImageData(imageData, 0, 0);
+      }
 
       let top = h, bottom = 0, left = w, right = 0;
       for (let y = 0; y < h; y++) {
@@ -1778,7 +1833,7 @@ function StatusBadge({ status }) {
     Completed: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     'Pending TL Approval': 'bg-amber-50 text-amber-800 border-amber-200',
     Approved: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    Rejected: 'bg-rose-50 text-rose-700 border-rose-200'
+    Rescheduled: 'bg-sky-50 text-sky-700 border-sky-200'
   };
   return (
     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${styles[s] || styles.Open}`}>
@@ -1801,9 +1856,326 @@ function PriorityBadge({ priority }) {
   );
 }
 
+function RescheduleTimeBox({
+  title,
+  currentDeadline = '',
+  onConfirm,
+  onCancel,
+  compact = false
+}) {
+  const [hours, setHours] = useState(0);
+  const [minutes, setMinutes] = useState(0);
+  const [timeError, setTimeError] = useState('');
+  const inputRef = useRef(null);
+  const activeSegmentRef = useRef('hours');
+  const freshSegmentRef = useRef(true);
+
+  const formattedValue = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+  const addedMins = hours * 60 + minutes;
+  const previewDeadline =
+    addedMins > 0 && currentDeadline
+      ? minutesToHHMM(durationToMinutes(currentDeadline) + addedMins)
+      : '';
+
+  const selectSegment = (segment) => {
+    activeSegmentRef.current = segment;
+    freshSegmentRef.current = true;
+    requestAnimationFrame(() => {
+      const el = inputRef.current;
+      if (!el) return;
+      if (segment === 'hours') {
+        el.setSelectionRange(0, 2);
+      } else {
+        el.setSelectionRange(3, 5);
+      }
+    });
+  };
+
+  const handleKeyDown = (e) => {
+    const key = e.key;
+    if (key === 'Tab' || key === 'Enter' || key === 'Escape') {
+      if (key === 'Enter') {
+        e.preventDefault();
+        handleConfirm();
+      }
+      return;
+    }
+
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+    const el = e.currentTarget;
+    const selStart = el.selectionStart ?? 0;
+    const selEnd = el.selectionEnd ?? 0;
+    const inHours = selStart <= 2 && !(selStart === 0 && selEnd === 5 && activeSegmentRef.current === 'minutes');
+    const segment = selStart >= 3 ? 'minutes' : inHours ? 'hours' : activeSegmentRef.current;
+
+    if (key === ':' || key === 'ArrowRight') {
+      e.preventDefault();
+      selectSegment('minutes');
+      return;
+    }
+
+    if (key === 'ArrowLeft') {
+      e.preventDefault();
+      selectSegment('hours');
+      return;
+    }
+
+    if (key === 'Backspace' || key === 'Delete') {
+      e.preventDefault();
+      if (timeError) setTimeError('');
+      if (selStart === 0 && selEnd === 5) {
+        setHours(0);
+        setMinutes(0);
+        selectSegment('hours');
+        return;
+      }
+      if (segment === 'hours') {
+        setHours((h) => (freshSegmentRef.current ? 0 : Math.floor(h / 10)));
+        freshSegmentRef.current = false;
+        requestAnimationFrame(() => inputRef.current?.setSelectionRange(0, 2));
+      } else {
+        setMinutes((m) => (freshSegmentRef.current ? 0 : Math.floor(m / 10)));
+        freshSegmentRef.current = false;
+        requestAnimationFrame(() => inputRef.current?.setSelectionRange(3, 5));
+      }
+      return;
+    }
+
+    if (/^\d$/.test(key)) {
+      e.preventDefault();
+      if (timeError) setTimeError('');
+      const digit = Number(key);
+      if (segment === 'hours') {
+        setHours((h) => {
+          if (freshSegmentRef.current) return digit;
+          return Math.min(99, (h % 10) * 10 + digit);
+        });
+        freshSegmentRef.current = false;
+        activeSegmentRef.current = 'hours';
+        requestAnimationFrame(() => inputRef.current?.setSelectionRange(0, 2));
+      } else {
+        setMinutes((m) => {
+          if (freshSegmentRef.current) return digit;
+          const candidate = (m % 10) * 10 + digit;
+          return candidate <= 59 ? candidate : digit;
+        });
+        freshSegmentRef.current = false;
+        activeSegmentRef.current = 'minutes';
+        requestAnimationFrame(() => inputRef.current?.setSelectionRange(3, 5));
+      }
+      return;
+    }
+
+    e.preventDefault();
+  };
+
+  const handleChange = (e) => {
+    const raw = String(e.target.value || '').trim();
+    if (timeError) setTimeError('');
+    if (!raw) {
+      setHours(0);
+      setMinutes(0);
+      selectSegment('hours');
+      return;
+    }
+    const hhmmMatch = raw.match(/^(\d{1,3}):(\d{1,2})$/);
+    if (hhmmMatch) {
+      setHours(Math.min(99, parseInt(hhmmMatch[1], 10) || 0));
+      setMinutes(Math.min(59, parseInt(hhmmMatch[2], 10) || 0));
+      return;
+    }
+    const digitsOnly = raw.replace(/\D/g, '');
+    if (digitsOnly.length >= 3) {
+      const padded = digitsOnly.slice(-4).padStart(4, '0');
+      setHours(Math.min(99, parseInt(padded.slice(0, 2), 10) || 0));
+      setMinutes(Math.min(59, parseInt(padded.slice(2, 4), 10) || 0));
+    } else if (digitsOnly.length > 0) {
+      setHours(Math.min(99, parseInt(digitsOnly, 10) || 0));
+      setMinutes(0);
+    } else {
+      setHours(0);
+      setMinutes(0);
+    }
+  };
+
+  const handleConfirm = () => {
+    if (addedMins <= 0) {
+      setTimeError('Enter additional time greater than 00:00 (e.g. 00:30 or 01:00).');
+      return;
+    }
+    setTimeError('');
+    onConfirm?.(formattedValue);
+  };
+
+  return (
+    <div className={`${compact ? 'p-2.5' : 'p-3.5'} rounded-xl bg-slate-50 border border-slate-200 space-y-2`}>
+      {title && <div className="text-xs font-extrabold text-slate-900">{title}</div>}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <label className="text-[11px] font-bold text-slate-700">
+          How much additional time is required to complete the task? (HH:MM)
+        </label>
+        <span className="text-[10px] text-slate-500">Always HH:MM (00:00)</span>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          ref={inputRef}
+          type="text"
+          inputMode="numeric"
+          value={formattedValue}
+          onKeyDown={handleKeyDown}
+          onChange={handleChange}
+          onClick={(e) => {
+            const pos = e.currentTarget.selectionStart ?? 0;
+            selectSegment(pos >= 3 ? 'minutes' : 'hours');
+          }}
+          onFocus={(e) => {
+            const pos = e.currentTarget.selectionStart ?? 0;
+            selectSegment(pos >= 3 ? 'minutes' : activeSegmentRef.current || 'hours');
+          }}
+          aria-label="Additional time in HH:MM format"
+          className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-mono font-bold text-slate-900 text-center tracking-wider"
+        />
+        <button
+          type="button"
+          onClick={handleConfirm}
+          className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold cursor-pointer"
+        >
+          Confirm Reschedule
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 text-[11px] font-bold cursor-pointer"
+        >
+          Cancel
+        </button>
+      </div>
+      {previewDeadline && (
+        <div className="text-[11px] font-semibold text-sky-700">
+          Updated deadline: {formatDurationLabel(previewDeadline)}
+        </div>
+      )}
+      {timeError && <div className="text-[11px] font-semibold text-rose-600">{timeError}</div>}
+    </div>
+  );
+}
+
+function NexoraBrandLogo({ theme = 'dark', size = 'md', className = '' }) {
+  const fullText = 'TASK ONE...';
+  const [charCount, setCharCount] = useState(fullText.length);
+
+  useEffect(() => {
+    let cancelled = false;
+    let timerId = null;
+
+    const runCycle = (phase, count) => {
+      if (cancelled) return;
+      if (phase === 'typing') {
+        setCharCount(count);
+        if (count < fullText.length) {
+          timerId = window.setTimeout(() => runCycle('typing', count + 1), 145);
+        } else {
+          timerId = window.setTimeout(() => runCycle('hold', fullText.length), 2600);
+        }
+      } else if (phase === 'hold') {
+        timerId = window.setTimeout(() => runCycle('blank', 0), 100);
+      } else {
+        setCharCount(0);
+        timerId = window.setTimeout(() => runCycle('typing', 1), 520);
+      }
+    };
+
+    runCycle('typing', 1);
+    return () => {
+      cancelled = true;
+      if (timerId) window.clearTimeout(timerId);
+    };
+  }, []);
+
+  const isLight = theme === 'light';
+  const sizeCfg =
+    size === 'lg'
+      ? {
+          gap: 'gap-3',
+          icon: 'w-11 h-11',
+          title: 'text-[22px] tracking-[0.2em]',
+          sub: 'text-[11px] tracking-[0.28em] min-h-[15px]'
+        }
+      : size === 'sm'
+      ? {
+          gap: 'gap-2',
+          icon: 'w-8 h-8',
+          title: 'text-[15px] tracking-[0.17em]',
+          sub: 'text-[8.5px] tracking-[0.23em] min-h-[12px]'
+        }
+      : {
+          gap: 'gap-2.5',
+          icon: 'w-9 h-9',
+          title: 'text-[18px] tracking-[0.18em]',
+          sub: 'text-[9.5px] tracking-[0.25em] min-h-[13px]'
+        };
+
+  return (
+    <div className={`inline-flex items-center ${sizeCfg.gap} select-none ${className}`}>
+      <svg
+        viewBox="0 0 40 40"
+        className={`${sizeCfg.icon} shrink-0`}
+        fill="none"
+        aria-hidden="true"
+      >
+        <path
+          d="M6 16C15 14 23 8 34 3C34 8 33 11 31 12.5C23 16 14 20 6 21Z"
+          fill="#ff6b00"
+        />
+        <path
+          d="M6 28.5C15 26 23 19 34 14C34 19 33 22.5 31 24C23 27.5 14 31.5 6 32.5Z"
+          fill="#ff6b00"
+        />
+        <path
+          d="M17 36.5L34 25L34 34C34 35.5 32.8 36.5 31 36.5Z"
+          fill="#ff6b00"
+        />
+      </svg>
+      <div className="text-left leading-none">
+        <div
+          className={`${sizeCfg.title} font-black uppercase ${
+            isLight ? 'text-slate-900' : 'text-white'
+          }`}
+        >
+          NEX<span style={{ color: '#ff6b00' }}>O</span>RA
+        </div>
+        <div
+          style={{ color: '#ff6b00' }}
+          className={`${sizeCfg.sub} font-bold uppercase mt-1 whitespace-nowrap`}
+        >
+          {charCount > 0 ? fullText.slice(0, charCount) : '\u00A0'}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ============================================================================
 // 5. LOGIN SCREEN
 // ============================================================================
+function TransparentLogo({ src, alt, className = '' }) {
+  const [cleanSrc, setCleanSrc] = useState(src || '');
+  useEffect(() => {
+    let active = true;
+    if (!src) {
+      setCleanSrc('');
+      return () => { active = false; };
+    }
+    processAndTrimLogo(src, (processed) => {
+      if (active) setCleanSrc(processed || src);
+    });
+    return () => { active = false; };
+  }, [src]);
+  if (!cleanSrc) return null;
+  return <img src={cleanSrc} alt={alt} className={className} />;
+}
+
 function LoginScreen({ company, users, employees = [], onLogin, onResetPassword }) {
   const [username, setUsername] = useState('admin');
   const [password, setPassword] = useState('123');
@@ -1989,161 +2361,213 @@ function LoginScreen({ company, users, employees = [], onLogin, onResetPassword 
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-between relative overflow-hidden bg-gradient-to-br from-slate-200 via-amber-50/70 to-indigo-100/80">
-      <svg
+    <div className="min-h-[100dvh] lg:h-[100dvh] flex flex-col justify-between relative overflow-x-hidden lg:overflow-hidden bg-slate-950 text-white">
+      <video
+        autoPlay
+        loop
+        muted
+        playsInline
+        preload="auto"
         aria-hidden="true"
-        viewBox="0 0 1440 360"
-        preserveAspectRatio="none"
-        className="pointer-events-none absolute top-0 left-0 w-full h-56 sm:h-72 z-0"
+        className="pointer-events-none fixed inset-0 w-full h-full object-cover z-0"
       >
-        <defs>
-          <linearGradient id="tfWavePrimary" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#3730a3" stopOpacity="0.88" />
-            <stop offset="48%" stopColor="#6366f1" stopOpacity="0.72" />
-            <stop offset="100%" stopColor="#f59e0b" stopOpacity="0.88" />
-          </linearGradient>
-          <linearGradient id="tfWaveAccent" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#4f46e5" stopOpacity="0.52" />
-            <stop offset="55%" stopColor="#fb923c" stopOpacity="0.55" />
-            <stop offset="100%" stopColor="#ea580c" stopOpacity="0.78" />
-          </linearGradient>
-        </defs>
-        <path
-          d="M0,0 L1440,0 L1440,215 C1150,105 840,115 540,225 C310,305 140,285 0,195 Z"
-          fill="url(#tfWavePrimary)"
-        />
-        <path
-          d="M0,0 L1440,0 L1440,145 C1120,60 760,95 450,245 C250,340 110,320 0,255 Z"
-          fill="url(#tfWaveAccent)"
-        />
-      </svg>
+        <source src="/login-bg.mp4" type="video/mp4" />
+      </video>
 
-      <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 p-4 sm:p-6 items-stretch relative z-10">
-        <div className="lg:col-span-7 rounded-3xl bg-gradient-to-br from-white/80 via-slate-100/75 to-amber-100/65 backdrop-blur-xs border border-white/85 shadow-xl p-6 sm:p-8 flex flex-col justify-between relative overflow-hidden">
-          <div className="space-y-4 z-10">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 bg-gradient-to-r from-slate-950/80 via-slate-950/45 to-slate-950/60"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 bg-gradient-to-t from-slate-950/75 via-transparent to-slate-950/55"
+      />
+
+      <div className="flex-1 min-h-0 w-full max-w-7xl mx-auto px-5 sm:px-10 py-4 sm:py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center relative z-10">
+        <div className="lg:col-span-7 flex flex-col justify-between lg:h-full py-1 space-y-5">
+          <div className="space-y-4">
             <div className="flex items-center gap-3">
               {company?.logoDataUrl ? (
-                <img
+                <TransparentLogo
                   src={company.logoDataUrl}
-                  alt="Company Logo"
-                  className="h-10 max-w-[170px] object-contain rounded-lg"
+                  alt={safeText(company?.name, 'Nexora Task One')}
+                  className="h-11 max-w-[210px] object-contain"
                 />
               ) : (
-                <div className="w-11 h-11 rounded-xl bg-slate-900 text-white font-black text-base flex items-center justify-center shadow-md">
-                  TN
-                </div>
+                <NexoraBrandLogo theme="dark" size="lg" />
               )}
             </div>
 
-            <div className="pt-1 space-y-1.5">
-              <div className="text-sm font-extrabold text-slate-800">Welcome to</div>
-              <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-indigo-950 leading-tight">
-                Tasks Management <span className="text-orange-500">System</span>
+            <div className="space-y-1.5 pt-1">
+              <h1 className="text-3xl sm:text-[42px] font-black tracking-tight text-white leading-[1.12]">
+                Welcome to
+                <span className="block">
+                  Nexora <span className="text-orange-500">Task One</span>
+                </span>
               </h1>
-              <div className="w-12 h-1 rounded-full bg-gradient-to-r from-violet-600 to-orange-500" />
-              <p className="text-xs sm:text-sm text-slate-600 max-w-xl pt-1">
-                Manage your projects, track tasks and stay connected with your team.
+              <p className="text-xs sm:text-sm text-slate-200/90 max-w-lg pt-1 leading-relaxed">
+                Smart Task &amp; Project Management Platform for Teams, Managers &amp; Enterprises
               </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl pt-1">
+              <div className="rounded-2xl bg-slate-900/65 backdrop-blur-md border border-white/15 px-4 py-3 shadow-lg space-y-1">
+                <div className="flex items-center gap-2 text-xs font-extrabold text-white">
+                  <Icon name="tasks" className="w-4 h-4 text-orange-400 shrink-0" />
+                  <span>Task Assignment &amp; Flow</span>
+                </div>
+                <p className="text-[11px] text-slate-300 leading-snug">
+                  Track Open, Processing, Solution Provided &amp; live work timers
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-slate-900/65 backdrop-blur-md border border-white/15 px-4 py-3 shadow-lg space-y-1">
+                <div className="flex items-center gap-2 text-xs font-extrabold text-white">
+                  <Icon name="activity" className="w-4 h-4 text-orange-400 shrink-0" />
+                  <span>Reschedule &amp; Deadlines</span>
+                </div>
+                <p className="text-[11px] text-slate-300 leading-snug">
+                  Extend tasks in HH:MM format with full deadline audit history
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-slate-900/65 backdrop-blur-md border border-white/15 px-4 py-3 shadow-lg space-y-1">
+                <div className="flex items-center gap-2 text-xs font-extrabold text-white">
+                  <Icon name="bell" className="w-4 h-4 text-orange-400 shrink-0" />
+                  <span>Live Bell Notifications</span>
+                </div>
+                <p className="text-[11px] text-slate-300 leading-snug">
+                  Instant unread badges with inline Close Task &amp; Reschedule actions
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-slate-900/65 backdrop-blur-md border border-white/15 px-4 py-3 shadow-lg space-y-1">
+                <div className="flex items-center gap-2 text-xs font-extrabold text-white">
+                  <Icon name="shield" className="w-4 h-4 text-orange-400 shrink-0" />
+                  <span>Manager &amp; TL Approvals</span>
+                </div>
+                <p className="text-[11px] text-slate-300 leading-snug">
+                  Streamlined solution reviews &amp; emergency client site logs
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-slate-900/65 backdrop-blur-md border border-white/15 px-4 py-3 shadow-lg space-y-1">
+                <div className="flex items-center gap-2 text-xs font-extrabold text-white">
+                  <Icon name="folder" className="w-4 h-4 text-orange-400 shrink-0" />
+                  <span>Client &amp; Project Master</span>
+                </div>
+                <p className="text-[11px] text-slate-300 leading-snug">
+                  Organize clients, multi-country projects &amp; SLA expectations
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-slate-900/65 backdrop-blur-md border border-white/15 px-4 py-3 shadow-lg space-y-1">
+                <div className="flex items-center gap-2 text-xs font-extrabold text-white">
+                  <Icon name="chart" className="w-4 h-4 text-orange-400 shrink-0" />
+                  <span>Productivity &amp; Reports</span>
+                </div>
+                <p className="text-[11px] text-slate-300 leading-snug">
+                  Live reschedule analytics, employee history &amp; CSV exports
+                </p>
+              </div>
             </div>
           </div>
 
-          <div className="mt-4 pt-4 z-10 flex flex-wrap items-end justify-between gap-4">
-            <div className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-slate-900/90 text-white text-xs font-bold shadow-lg border border-white/15">
-              <span className="w-2 h-2 rounded-full bg-orange-400" />
-              Together Towards a Smarter Workflow
-            </div>
-
-            <div className="grid grid-cols-3 gap-2.5 text-center">
-              <div className="px-3.5 py-2.5 rounded-2xl bg-white/85 border border-slate-200/70 shadow-xs">
-                <div className="text-base font-black text-indigo-700">100%</div>
-                <div className="text-[10px] font-bold text-slate-500">SLA Tracking</div>
-              </div>
-              <div className="px-3.5 py-2.5 rounded-2xl bg-white/85 border border-slate-200/70 shadow-xs">
-                <div className="text-base font-black text-orange-600">Live</div>
-                <div className="text-[10px] font-bold text-slate-500">TL Approvals</div>
-              </div>
-              <div className="px-3.5 py-2.5 rounded-2xl bg-white/85 border border-slate-200/70 shadow-xs">
-                <div className="text-base font-black text-emerald-700">RBAC</div>
-                <div className="text-[10px] font-bold text-slate-500">Role Security</div>
-              </div>
-            </div>
+          <div className="text-[11px] text-slate-300/80 pt-1">
+            © {new Date().getFullYear()} Nexora Task One • Enterprise Task &amp; Operations Suite
           </div>
         </div>
 
-        <div className="lg:col-span-5 flex items-center justify-center">
-          <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-200/90 p-7 sm:p-8 space-y-5">
-            <div className="text-center space-y-1">
-              <div className="text-lg font-black text-slate-900">
-                Techconz <span className="text-orange-500">Nexora</span>
+        <div className="lg:col-span-5 flex items-center justify-center lg:justify-end">
+          <div className="w-full max-w-[390px] rounded-2xl bg-slate-900/88 backdrop-blur-xl border border-white/15 shadow-[0_25px_70px_-15px_rgba(0,0,0,0.8)] p-7 sm:p-8 space-y-5">
+            <div className="text-center space-y-2">
+              <div className="flex justify-center">
+                <NexoraBrandLogo theme="dark" size="md" />
               </div>
-              <h2 className="text-xl font-black text-slate-900 pt-1">Login to Your Account</h2>
-              <p className="text-xs text-slate-500">Enter your credentials to continue</p>
+              <h2 className="text-xl font-extrabold text-white pt-1">Sign In</h2>
             </div>
 
             {error && (
-              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">
+              <div className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-400/40 text-xs font-semibold text-rose-200">
                 {error}
               </div>
             )}
 
             {infoBanner && (
-              <div className="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-xs font-semibold text-indigo-700">
+              <div className="p-2.5 rounded-xl bg-indigo-500/15 border border-indigo-400/40 text-xs font-semibold text-indigo-200">
                 {infoBanner}
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} className="space-y-3.5">
               <div>
-                <label className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-600 mb-1.5">
-                  User ID
+                <label className="block text-xs font-semibold text-slate-200 mb-1.5">
+                  Username / User ID
                 </label>
-                <input
-                  type="text"
-                  required
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-2xl border-2 border-violet-300 focus:border-violet-600 text-xs font-semibold text-slate-900 focus:outline-none"
-                  placeholder="admin"
-                />
+                <div className="relative flex items-center rounded-xl bg-slate-950/65 border border-slate-600/80 focus-within:border-orange-500 focus-within:ring-1 focus-within:ring-orange-500/40 transition">
+                  <span className="pl-3.5 text-slate-400 shrink-0">
+                    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                      <circle cx="12" cy="7" r="4" />
+                    </svg>
+                  </span>
+                  <input
+                    type="text"
+                    required
+                    aria-label="User ID"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    className="w-full px-3 py-2.5 bg-transparent rounded-xl text-xs font-medium text-white placeholder-slate-400 focus:outline-none"
+                    placeholder="Enter username or user ID"
+                  />
+                </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-600 mb-1.5">
+                <label className="block text-xs font-semibold text-slate-200 mb-1.5">
                   Password
                 </label>
-                <div className="relative">
+                <div className="relative flex items-center rounded-xl bg-slate-950/65 border border-slate-600/80 focus-within:border-orange-500 focus-within:ring-1 focus-within:ring-orange-500/40 transition">
+                  <span className="pl-3.5 text-slate-400 shrink-0">
+                    <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                    </svg>
+                  </span>
                   <input
                     type={showPass ? 'text' : 'password'}
                     required
+                    aria-label="Password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full px-4 py-2.5 pr-10 rounded-2xl border border-slate-200 focus:border-violet-500 text-xs font-semibold text-slate-900 focus:outline-none"
+                    className="w-full px-3 py-2.5 pr-10 bg-transparent rounded-xl text-xs font-medium text-white placeholder-slate-400 focus:outline-none"
                     placeholder="Enter password"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPass((s) => !s)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                    aria-label={showPass ? 'Hide password' : 'Show password'}
+                    className="pr-3.5 text-slate-300 hover:text-white cursor-pointer shrink-0"
                   >
                     <Icon name={showPass ? 'eyeOff' : 'eye'} className="w-4 h-4" />
                   </button>
                 </div>
               </div>
 
-              <div className="flex items-center justify-between text-xs">
-                <label className="inline-flex items-center gap-2 text-slate-600 font-semibold cursor-pointer">
+              <div className="flex items-center justify-between text-xs pt-0.5">
+                <label className="inline-flex items-center gap-2 text-slate-200 font-medium cursor-pointer">
                   <input
                     type="checkbox"
                     checked={rememberMe}
                     onChange={(e) => setRememberMe(e.target.checked)}
-                    className="rounded text-violet-600"
+                    className="w-3.5 h-3.5 rounded accent-orange-500 cursor-pointer"
                   />
                   Remember Me
                 </label>
                 <button
                   type="button"
                   onClick={openForgotModal}
-                  className="font-bold text-violet-700 hover:underline cursor-pointer"
+                  className="font-semibold text-slate-300 hover:text-orange-400 hover:underline cursor-pointer"
                 >
                   Forgot Password?
                 </button>
@@ -2151,15 +2575,22 @@ function LoginScreen({ company, users, employees = [], onLogin, onResetPassword 
 
               <button
                 type="submit"
-                className="w-full py-3 rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white text-xs font-extrabold shadow-md cursor-pointer transition"
+                className="w-full py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-900 text-xs font-extrabold shadow-md cursor-pointer transition"
               >
-                Login →
+                Sign In
               </button>
             </form>
 
-            <div className="inline-flex items-center justify-center gap-1.5 w-full py-2 px-3 rounded-full bg-emerald-50 border border-emerald-200/80 text-[11px] font-bold text-emerald-700">
-              <Icon name="shield" className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Your data is safe with us</span>
+            <div className="space-y-2.5 text-center pt-1">
+              <div className="text-[11px] text-slate-300">
+                Protected Workspace • <span className="font-bold text-white">Role-Based Access</span>
+              </div>
+              <div className="flex justify-center">
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-slate-950/75 border border-emerald-500/40 text-[11px] font-bold text-emerald-400 shadow-[0_0_14px_rgba(16,185,129,0.2)]">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                  Healthy
+                </span>
+              </div>
             </div>
           </div>
         </div>
@@ -3351,20 +3782,20 @@ function CompanySetupView({
         >
           <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-4">
-              <div className="w-44 h-16 rounded-xl bg-white border border-slate-200 flex items-center justify-center p-2 overflow-hidden">
+              <div className="w-48 h-16 rounded-xl bg-slate-900 border border-slate-700/60 flex items-center justify-center px-3 py-2 overflow-hidden">
                 {(isEditingCompany ? companyForm.logoDataUrl : company?.logoDataUrl) ? (
-                  <img
+                  <TransparentLogo
                     src={isEditingCompany ? companyForm.logoDataUrl : company.logoDataUrl}
                     alt="Logo Preview"
                     className="w-full h-full object-contain"
                   />
                 ) : (
-                  <span className="text-[11px] font-bold text-slate-400">No Logo Uploaded</span>
+                  <NexoraBrandLogo theme="dark" size="sm" />
                 )}
               </div>
               <div>
                 <div className="text-xs font-extrabold text-slate-900">Company Brand Logo</div>
-                <div className="text-[11px] text-slate-500">Auto-trimmed &amp; synced to sidebar header</div>
+                <div className="text-[11px] text-slate-500">Default animated Nexora Task One logo or custom upload</div>
               </div>
             </div>
 
@@ -4855,6 +5286,8 @@ function TaskManagementView({
   onUpdateTask,
   onDeleteTask,
   onTaskStatusChange,
+  onApproveTask,
+  onRescheduleTask,
   onOpenTaskDrawer
 }) {
   const safeProjects = Array.isArray(projects) ? projects : [];
@@ -4871,6 +5304,7 @@ function TaskManagementView({
   const [projectFilter, setProjectFilter] = useState('ALL');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState(null);
+  const [reschedulingTask, setReschedulingTask] = useState(null);
 
   const isTaskOpened = (task) =>
     Boolean(safeText(task?.openedAt).trim()) ||
@@ -5094,13 +5528,22 @@ function TaskManagementView({
                         </button>
                       )}
                       {isAdminOrTL && t.status === 'Solution Provided' && (
-                        <button
-                          type="button"
-                          onClick={() => onTaskStatusChange?.(t.id, 'Close')}
-                          className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer"
-                        >
-                          Close Task
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => onTaskStatusChange?.(t.id, 'Close')}
+                            className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer"
+                          >
+                            Close Task
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setReschedulingTask(t)}
+                            className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold cursor-pointer"
+                          >
+                            Reschedule
+                          </button>
+                        </>
                       )}
                       {allowEdit && (
                         <button
@@ -5145,6 +5588,28 @@ function TaskManagementView({
             setModalOpen(false);
           }}
         />
+      )}
+
+      {reschedulingTask && (
+        <div
+          onClick={() => setReschedulingTask(null)}
+          className="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200"
+          >
+            <RescheduleTimeBox
+              title={`Reschedule Task (${safeText(reschedulingTask.code)})`}
+              currentDeadline={reschedulingTask.expectedTime}
+              onConfirm={(hhmm) => {
+                onRescheduleTask?.(reschedulingTask.id, hhmm);
+                setReschedulingTask(null);
+              }}
+              onCancel={() => setReschedulingTask(null)}
+            />
+          </div>
+        </div>
       )}
     </div>
   );
@@ -5319,9 +5784,19 @@ function TaskFormModal({ task, nextCode, projects = [], employees = [], onClose,
   );
 }
 
-function TaskDetailsDrawer({ task, project, currentUser, onClose, onTaskStatusChange, onUpdateTask }) {
+function TaskDetailsDrawer({
+  task,
+  project,
+  currentUser,
+  onClose,
+  onTaskStatusChange,
+  onApproveTask,
+  onRescheduleTask,
+  onUpdateTask
+}) {
   const [checkText, setCheckText] = useState('');
   const [commentText, setCommentText] = useState('');
+  const [rescheduleOpen, setRescheduleOpen] = useState(false);
 
   if (!task) return null;
 
@@ -5426,15 +5901,67 @@ function TaskDetailsDrawer({ task, project, currentUser, onClose, onTaskStatusCh
             </button>
           )}
           {isAdminOrTL && task.status === 'Solution Provided' && (
-            <button
-              type="button"
-              onClick={() => onTaskStatusChange?.(task.id, 'Close')}
-              className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer"
-            >
-              Close Task
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setRescheduleOpen(false);
+                  onTaskStatusChange?.(task.id, 'Close');
+                }}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+              >
+                Close Task
+              </button>
+              <button
+                type="button"
+                onClick={() => setRescheduleOpen((prev) => !prev)}
+                className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold cursor-pointer"
+              >
+                Reschedule
+              </button>
+            </>
           )}
         </div>
+
+        {rescheduleOpen && isAdminOrTL && task.status === 'Solution Provided' && (
+          <RescheduleTimeBox
+            title={`Reschedule Task (${safeText(task.code)})`}
+            currentDeadline={task.expectedTime}
+            onConfirm={(hhmm) => {
+              onRescheduleTask?.(task.id, hhmm);
+              setRescheduleOpen(false);
+            }}
+            onCancel={() => setRescheduleOpen(false)}
+          />
+        )}
+
+        {Array.isArray(task.rescheduleHistory) && task.rescheduleHistory.length > 0 && (
+          <div className="p-3.5 rounded-2xl bg-sky-50/70 border border-sky-200 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-extrabold uppercase text-sky-700">
+                Reschedule History ({task.rescheduleHistory.length})
+              </span>
+              <StatusBadge status="Rescheduled" />
+            </div>
+            <div className="space-y-1.5">
+              {task.rescheduleHistory.map((h, idx) => (
+                <div key={h.id || idx} className="p-2.5 rounded-xl bg-white border border-sky-200 text-[11px] space-y-0.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-extrabold text-slate-900">
+                      #{h.attempt || task.rescheduleHistory.length - idx} • Rescheduled On: {safeText(h.rescheduledOn)}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-mono font-bold text-[10px]">
+                      +{safeText(h.additionalTime)}
+                    </span>
+                  </div>
+                  <div className="text-slate-600">
+                    Updated Deadline: <span className="font-bold text-sky-700">{safeText(h.updatedDeadlineAt || h.rescheduledDeadline)}</span> • By {safeText(h.managerName)}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="space-y-2">
           <div className="text-[11px] font-extrabold uppercase text-slate-400">Checklist</div>
@@ -5544,16 +6071,17 @@ function EmergencyTaskView({
   nextEmergencyCode,
   onCreateEmergencyTask,
   onApproveEmergencyTask,
-  onRejectEmergencyTask
+  onRescheduleEmergencyTask
 }) {
   const safeProjects = Array.isArray(projects) ? projects : [];
   const safeEmployees = Array.isArray(employees) ? employees : [];
   const safeEmergency = Array.isArray(emergencyTasks) ? emergencyTasks : [];
 
-  const isAdmin = currentUser?.role === 'Admin';
+  const isAdmin = currentUser?.role === 'Admin' || currentUser?.role === 'Manager';
   const isTL = currentUser?.role === 'Team Leader';
   const isEmployee = currentUser?.role === 'Employee';
   const [modalOpen, setModalOpen] = useState(false);
+  const [reschedulingEmg, setReschedulingEmg] = useState(null);
 
   const [projectId, setProjectId] = useState(safeProjects[0]?.id || '');
   const [title, setTitle] = useState('');
@@ -5680,16 +6208,17 @@ function EmergencyTaskView({
                         <button
                           type="button"
                           onClick={() => onApproveEmergencyTask?.(item.id)}
-                          className="w-8 h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white inline-flex items-center justify-center cursor-pointer"
+                          className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
                         >
-                          <Icon name="check" className="w-4 h-4" />
+                          <Icon name="check" className="w-3.5 h-3.5" />
+                          Approve
                         </button>
                         <button
                           type="button"
-                          onClick={() => onRejectEmergencyTask?.(item.id)}
-                          className="w-8 h-8 rounded-lg bg-rose-600 hover:bg-rose-700 text-white inline-flex items-center justify-center cursor-pointer"
+                          onClick={() => setReschedulingEmg(item)}
+                          className="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold cursor-pointer"
                         >
-                          <Icon name="x" className="w-4 h-4" />
+                          Reschedule
                         </button>
                       </div>
                     ) : (
@@ -5786,6 +6315,28 @@ function EmergencyTaskView({
           </div>
         </div>
       )}
+
+      {reschedulingEmg && (
+        <div
+          onClick={() => setReschedulingEmg(null)}
+          className="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200"
+          >
+            <RescheduleTimeBox
+              title={`Reschedule Emergency Task (${safeText(reschedulingEmg.code)})`}
+              currentDeadline={reschedulingEmg.endTime}
+              onConfirm={(hhmm) => {
+                onRescheduleEmergencyTask?.(reschedulingEmg.id, hhmm);
+                setReschedulingEmg(null);
+              }}
+              onCancel={() => setReschedulingEmg(null)}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -5793,12 +6344,21 @@ function EmergencyTaskView({
 // ============================================================================
 // 12. REPORTS VIEW (DETAILED ANALYTICS + MANAGER & TL REPORTS)
 // ============================================================================
-function ReportsView({ currentUser, clients = [], projects = [], tasks = [], emergencyTasks = [], employees = [] }) {
+function ReportsView({
+  currentUser,
+  clients = [],
+  projects = [],
+  tasks = [],
+  emergencyTasks = [],
+  employees = [],
+  rescheduleLogs = []
+}) {
   const safeClients = Array.isArray(clients) ? clients : [];
   const safeProjects = Array.isArray(projects) ? projects : [];
   const safeTasks = Array.isArray(tasks) ? tasks : [];
   const safeEmergency = Array.isArray(emergencyTasks) ? emergencyTasks : [];
   const safeEmployees = Array.isArray(employees) ? employees : [];
+  const safeRescheduleLogs = Array.isArray(rescheduleLogs) ? rescheduleLogs : [];
 
   const isAdmin = currentUser?.role === 'Admin';
   const isManager = currentUser?.role === 'Manager';
@@ -5807,6 +6367,13 @@ function ReportsView({ currentUser, clients = [], projects = [], tasks = [], eme
   const [drillPopup, setDrillPopup] = useState(null);
   const [reportSearch, setReportSearch] = useState('');
   const [reportSubFilter, setReportSubFilter] = useState('ALL');
+  const [reschEmployeeFilter, setReschEmployeeFilter] = useState('ALL');
+  const [reschProjectFilter, setReschProjectFilter] = useState('ALL');
+  const [reschManagerFilter, setReschManagerFilter] = useState('ALL');
+  const [reschFromDate, setReschFromDate] = useState('');
+  const [reschToDate, setReschToDate] = useState('');
+  const [historyPopupTask, setHistoryPopupTask] = useState(null);
+  const [empReschPopup, setEmpReschPopup] = useState(null);
 
   useEffect(() => {
     if (activeReport === 'managers' && !isAdmin && !isManager) {
@@ -5823,7 +6390,115 @@ function ReportsView({ currentUser, clients = [], projects = [], tasks = [], eme
     setActiveReport(key);
     setReportSearch('');
     setReportSubFilter('ALL');
+    setReschEmployeeFilter('ALL');
+    setReschProjectFilter('ALL');
+    setReschManagerFilter('ALL');
+    setReschFromDate('');
+    setReschToDate('');
   };
+
+  const allRescheduleRecords = useMemo(() => {
+    const seenTaskIds = new Set();
+    const list = safeRescheduleLogs.map((entry) => {
+      const liveTask = safeTasks.find((t) => t.id === entry.taskId || t.code === entry.taskCode);
+      const proj = safeProjects.find((p) => p.id === (entry.projectId || liveTask?.projectId));
+      if (liveTask?.id) seenTaskIds.add(liveTask.id);
+      if (entry.taskId) seenTaskIds.add(entry.taskId);
+      const fallbackDate = safeText(entry.rescheduledDate || liveTask?.rescheduledDate);
+      const fallbackTime = safeText(entry.rescheduledTime || liveTask?.rescheduledAt);
+      const rescheduledOn =
+        safeText(entry.rescheduledOn) ||
+        (fallbackDate ? `${fallbackDate.split('-').reverse().join('-')}, ${fallbackTime || '—'}` : '—');
+      return {
+        ...entry,
+        taskCode: safeText(entry.taskCode || liveTask?.code || entry.taskId),
+        taskTitle: safeText(entry.taskTitle || liveTask?.title, 'Task'),
+        employeeId: safeText(entry.employeeId || liveTask?.assigneeId),
+        employeeName: safeText(entry.employeeName || liveTask?.assigneeName, '—'),
+        projectId: safeText(entry.projectId || liveTask?.projectId),
+        projectName:
+          safeText(entry.projectName) ||
+          (proj ? `${safeText(proj.code)} • ${safeText(proj.name)}` : '—'),
+        originalDeadline: safeText(entry.originalDeadline || liveTask?.originalDeadline, '0:00'),
+        previousDeadlineAt: safeText(entry.previousDeadlineAt),
+        rescheduledDeadline: safeText(entry.rescheduledDeadline || liveTask?.expectedTime, '0:00'),
+        updatedDeadlineAt: safeText(entry.updatedDeadlineAt || liveTask?.updatedDeadlineAt),
+        additionalTime: safeText(entry.additionalTime || liveTask?.additionalTime, '00:00'),
+        managerName: safeText(entry.managerName || liveTask?.rescheduledBy, 'Manager'),
+        rescheduledDate: fallbackDate,
+        rescheduledTime: fallbackTime,
+        rescheduledOn,
+        attemptNumber: entry.attemptNumber || 1,
+        currentStatus: safeText(liveTask?.status || entry.status, 'Processing')
+      };
+    });
+
+    safeTasks.forEach((t) => {
+      if (
+        (t.isRescheduled || t.approvalStatus === 'Rescheduled' || t.additionalTime) &&
+        !seenTaskIds.has(t.id)
+      ) {
+        const proj = safeProjects.find((p) => p.id === t.projectId);
+        const addedMins = durationToMinutes(t.additionalTime || '00:00');
+        const origMins = Math.max(0, durationToMinutes(t.expectedTime) - addedMins);
+        const rDate = safeText(t.rescheduledDate, new Date().toLocaleDateString('en-CA'));
+        const rTime = safeText(t.rescheduledAt, formatClockNow());
+        list.push({
+          id: `RSC-TASK-${t.id}`,
+          taskId: t.id,
+          taskCode: safeText(t.code),
+          taskTitle: safeText(t.title),
+          employeeId: safeText(t.assigneeId),
+          employeeName: safeText(t.assigneeName, '—'),
+          projectId: safeText(t.projectId),
+          projectName: proj ? `${safeText(proj.code)} • ${safeText(proj.name)}` : safeText(t.projectId, '—'),
+          originalDeadline: safeText(t.originalDeadline || minutesToHHMM(origMins)),
+          previousDeadlineAt: '',
+          rescheduledDeadline: safeText(t.expectedTime),
+          updatedDeadlineAt: safeText(t.updatedDeadlineAt),
+          additionalTime: safeText(t.additionalTime, '00:00'),
+          managerName: safeText(t.rescheduledBy, 'Manager'),
+          rescheduledDate: rDate,
+          rescheduledTime: rTime,
+          rescheduledOn: safeText(t.rescheduledOn) || `${rDate.split('-').reverse().join('-')}, ${rTime}`,
+          attemptNumber: t.rescheduleCount || 1,
+          currentStatus: safeText(t.status, 'Processing')
+        });
+      }
+    });
+
+    return list;
+  }, [safeRescheduleLogs, safeTasks, safeProjects]);
+
+  const filteredRescheduleRecords = useMemo(() => {
+    const q = reportSearch.trim().toLowerCase();
+    return allRescheduleRecords.filter((rec) => {
+      if (reschEmployeeFilter !== 'ALL' && rec.employeeName !== reschEmployeeFilter) return false;
+      if (reschProjectFilter !== 'ALL' && rec.projectId !== reschProjectFilter) return false;
+      if (reschManagerFilter !== 'ALL' && rec.managerName !== reschManagerFilter) return false;
+      if (reschFromDate && (!rec.rescheduledDate || rec.rescheduledDate < reschFromDate)) return false;
+      if (reschToDate && (!rec.rescheduledDate || rec.rescheduledDate > reschToDate)) return false;
+      if (
+        q &&
+        !safeText(rec.taskCode).toLowerCase().includes(q) &&
+        !safeText(rec.taskTitle).toLowerCase().includes(q) &&
+        !safeText(rec.employeeName).toLowerCase().includes(q) &&
+        !safeText(rec.projectName).toLowerCase().includes(q) &&
+        !safeText(rec.managerName).toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [
+    allRescheduleRecords,
+    reschEmployeeFilter,
+    reschProjectFilter,
+    reschManagerFilter,
+    reschFromDate,
+    reschToDate,
+    reportSearch
+  ]);
 
   const exportCsv = (filename, headers, rows) => {
     const escapeCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -5853,6 +6528,15 @@ function ReportsView({ currentUser, clients = [], projects = [], tasks = [], eme
         title: 'Task Execution Report',
         desc: 'Expected vs Work Done SLA variance, timestamps, checklist progress & status',
         count: `${safeTasks.length} Tasks`
+      });
+    }
+    if (canViewSubReport('report_rescheduled', true)) {
+      cards.push({
+        key: 'rescheduled',
+        title: 'Reschedule Report',
+        desc: 'Rescheduled tasks, original vs updated deadlines, additional HH:MM & manager audit',
+        count: `${allRescheduleRecords.length} Rescheduled`,
+        highlight: true
       });
     }
     if (canViewSubReport('report_projects', true)) {
@@ -5941,7 +6625,8 @@ function ReportsView({ currentUser, clients = [], projects = [], tasks = [], eme
     safeProjects,
     safeClients.length,
     safeEmergency.length,
-    safeEmployees
+    safeEmployees,
+    allRescheduleRecords.length
   ]);
 
   return (
@@ -5961,6 +6646,7 @@ function ReportsView({ currentUser, clients = [], projects = [], tasks = [], eme
             <h2 className="text-lg font-extrabold text-slate-900">
               {activeReport === 'hub' && 'Reports & Analytics Hub'}
               {activeReport === 'tasks' && 'Task Execution Report'}
+              {activeReport === 'rescheduled' && 'Reschedule Report'}
               {activeReport === 'projects' && 'Project Delivery & Progress Report'}
               {activeReport === 'completed_projects' && 'Completed Projects Report'}
               {activeReport === 'clients' && 'Client Engagement & Portfolio Report'}
@@ -5995,6 +6681,34 @@ function ReportsView({ currentUser, clients = [], projects = [], tasks = [], eme
                       t.status
                     ];
                   })
+                );
+              } else if (activeReport === 'rescheduled') {
+                exportCsv(
+                  'Reschedule_Report.csv',
+                  [
+                    'Task Code',
+                    'Task Name',
+                    'Assigned Employee',
+                    'Project',
+                    'Original Deadline',
+                    'Updated Deadline',
+                    'Additional Time (HH:MM)',
+                    'Manager Name',
+                    'Rescheduled On',
+                    'Current Status'
+                  ],
+                  filteredRescheduleRecords.map((r) => [
+                    r.taskCode,
+                    r.taskTitle,
+                    r.employeeName,
+                    r.projectName,
+                    r.previousDeadlineAt || r.originalDeadline,
+                    r.updatedDeadlineAt || r.rescheduledDeadline,
+                    r.additionalTime,
+                    r.managerName,
+                    r.rescheduledOn || '—',
+                    r.currentStatus
+                  ])
                 );
               } else if (activeReport === 'projects') {
                 exportCsv(
@@ -6056,7 +6770,18 @@ function ReportsView({ currentUser, clients = [], projects = [], tasks = [], eme
               } else if (activeReport === 'employees') {
                 exportCsv(
                   'Employee_Productivity_Report.csv',
-                  ['Code', 'Name', 'Designation', 'Department', 'Total Tasks', 'Closed', 'Productivity %'],
+                  [
+                    'Code',
+                    'Name',
+                    'Designation',
+                    'Department',
+                    'Total Tasks',
+                    'Closed',
+                    'Rescheduled Tasks',
+                    'Total Reschedules',
+                    'Additional Time (HH:MM)',
+                    'Productivity %'
+                  ],
                   safeEmployees.map((emp) => {
                     const eTasks = safeTasks.filter(
                       (t) =>
@@ -6066,7 +6791,25 @@ function ReportsView({ currentUser, clients = [], projects = [], tasks = [], eme
                     const closed = eTasks.filter((t) => t.status === 'Close').length;
                     const sol = eTasks.filter((t) => t.status === 'Solution Provided').length;
                     const pct = eTasks.length > 0 ? Math.round(((closed + sol * 0.8) / eTasks.length) * 100) : 0;
-                    return [emp.code || emp.id, emp.name, emp.designation, emp.department, eTasks.length, closed, `${pct}%`];
+                    const empResch = allRescheduleRecords.filter(
+                      (r) =>
+                        r.employeeId === emp.id ||
+                        safeText(r.employeeName).toLowerCase() === safeText(emp.name).toLowerCase()
+                    );
+                    const uniqueReschTasks = new Set(empResch.map((r) => r.taskCode || r.taskId)).size;
+                    const extraM = empResch.reduce((s, r) => s + durationToMinutes(r.additionalTime), 0);
+                    return [
+                      emp.code || emp.id,
+                      emp.name,
+                      emp.designation,
+                      emp.department,
+                      eTasks.length,
+                      closed,
+                      uniqueReschTasks,
+                      empResch.length,
+                      extraM > 0 ? minutesToHHMM(extraM).padStart(5, '0') : '00:00',
+                      `${pct}%`
+                    ];
                   })
                 );
               } else if (activeReport === 'managers' && (isAdmin || isManager)) {
@@ -6138,7 +6881,11 @@ function ReportsView({ currentUser, clients = [], projects = [], tasks = [], eme
               key={rc.key}
               type="button"
               onClick={() => switchReport(rc.key)}
-              className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs hover:border-indigo-500 hover:shadow-md transition text-left flex flex-col justify-between gap-4 cursor-pointer"
+              className={`rounded-2xl p-6 border shadow-xs hover:border-indigo-500 hover:shadow-md transition text-left flex flex-col justify-between gap-4 cursor-pointer ${
+                rc.highlight
+                  ? 'bg-sky-50/70 border-sky-200'
+                  : 'bg-white border-slate-200/80'
+              }`}
             >
               <div className="flex items-center justify-between w-full">
                 <div
@@ -6147,7 +6894,14 @@ function ReportsView({ currentUser, clients = [], projects = [], tasks = [], eme
                 >
                   <Icon name="chart" className="w-5 h-5" />
                 </div>
-                <span style={{ color: 'var(--tf-primary)' }} className="text-xs font-black">
+                <span
+                  style={rc.highlight ? undefined : { color: 'var(--tf-primary)' }}
+                  className={`text-xs font-black ${
+                    rc.highlight
+                      ? 'px-2.5 py-1 rounded-full bg-sky-50 text-sky-700 border border-sky-200'
+                      : ''
+                  }`}
+                >
                   {safeText(rc.count)}
                 </span>
               </div>
@@ -6913,6 +7667,33 @@ function ReportsView({ currentUser, clients = [], projects = [], tasks = [], eme
             slaStatus = 'In Pipeline';
           }
 
+          const empReschedules = allRescheduleRecords.filter(
+            (r) =>
+              r.employeeId === emp.id ||
+              safeText(r.employeeName).toLowerCase() === safeText(emp.name).toLowerCase()
+          );
+          const rescheduledByTask = new Map();
+          empReschedules.forEach((rec) => {
+            const key = rec.taskCode || rec.taskId;
+            if (!rescheduledByTask.has(key)) {
+              rescheduledByTask.set(key, {
+                taskCode: rec.taskCode,
+                taskTitle: rec.taskTitle,
+                projectName: rec.projectName,
+                currentStatus: rec.currentStatus,
+                records: []
+              });
+            }
+            rescheduledByTask.get(key).records.push(rec);
+          });
+          const rescheduledTaskGroups = Array.from(rescheduledByTask.values());
+          const rescheduledTaskCount = rescheduledTaskGroups.length;
+          const totalRescheduleCount = empReschedules.length;
+          const totalAddedRescheduleMins = empReschedules.reduce(
+            (sum, r) => sum + durationToMinutes(r.additionalTime),
+            0
+          );
+
           return {
             emp,
             eTasks,
@@ -6926,12 +7707,19 @@ function ReportsView({ currentUser, clients = [], projects = [], tasks = [], eme
             workDoneMins,
             isOvertime,
             completionPct,
-            slaStatus
+            slaStatus,
+            empReschedules,
+            rescheduledTaskGroups,
+            rescheduledTaskCount,
+            totalRescheduleCount,
+            totalAddedRescheduleMins
           };
         });
 
         const totalExpectedAll = empMetrics.reduce((s, m) => s + m.expectedMins, 0);
         const totalWorkDoneAll = empMetrics.reduce((s, m) => s + m.workDoneMins, 0);
+        const totalRescheduledTasksAll = empMetrics.reduce((s, m) => s + m.rescheduledTaskCount, 0);
+        const totalRescheduleEventsAll = empMetrics.reduce((s, m) => s + m.totalRescheduleCount, 0);
         const avgCompletion =
           empMetrics.length > 0
             ? Math.round(empMetrics.reduce((s, m) => s + m.completionPct, 0) / empMetrics.length)
@@ -6944,7 +7732,7 @@ function ReportsView({ currentUser, clients = [], projects = [], tasks = [], eme
 
         return (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3.5">
               <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
                 <div className="text-[11px] font-bold text-slate-500">Total Expected Time</div>
                 <div className="text-lg font-black text-indigo-600 mt-1">
@@ -6960,6 +7748,15 @@ function ReportsView({ currentUser, clients = [], projects = [], tasks = [], eme
               <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
                 <div className="text-[11px] font-bold text-slate-500">Avg Productivity Score</div>
                 <div className="text-lg font-black text-slate-900 mt-1">{avgCompletion}%</div>
+              </div>
+              <div className="bg-sky-50/70 rounded-2xl p-4 border border-sky-200 shadow-xs">
+                <div className="text-[11px] font-bold text-sky-700">Rescheduled Tasks</div>
+                <div className="text-lg font-black text-slate-900 mt-1">
+                  {totalRescheduledTasksAll}
+                  <span className="text-[11px] font-bold text-sky-700 ml-1.5">
+                    ({totalRescheduleEventsAll}x)
+                  </span>
+                </div>
               </div>
               <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
                 <div className="text-[11px] font-bold text-slate-500">Top Contributor</div>
@@ -6979,6 +7776,7 @@ function ReportsView({ currentUser, clients = [], projects = [], tasks = [], eme
                     <th className="px-3 py-3.5 text-center">Processing</th>
                     <th className="px-3 py-3.5 text-center">Solution</th>
                     <th className="px-3 py-3.5 text-center">Closed</th>
+                    <th className="px-3 py-3.5 text-center">Rescheduled</th>
                     <th className="px-4 py-3.5">Exp vs Work Done</th>
                     <th className="px-4 py-3.5">Productivity</th>
                     <th className="px-4 py-3.5">SLA Status</th>
@@ -6986,9 +7784,25 @@ function ReportsView({ currentUser, clients = [], projects = [], tasks = [], eme
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {empMetrics.map((m) => {
-                    const { emp, eTasks, assignedOpen, processing, solution, closed, expectedMins, workDoneMins, isOvertime, completionPct, slaStatus } = m;
+                    const {
+                      emp,
+                      eTasks,
+                      assignedOpen,
+                      processing,
+                      solution,
+                      closed,
+                      expectedMins,
+                      workDoneMins,
+                      isOvertime,
+                      completionPct,
+                      slaStatus,
+                      rescheduledTaskGroups,
+                      rescheduledTaskCount,
+                      totalRescheduleCount,
+                      totalAddedRescheduleMins
+                    } = m;
                     return (
-                      <tr key={emp.id} className="hover:bg-slate-50/70">
+                      <tr key={emp.id} className={rescheduledTaskCount > 0 ? 'bg-sky-50/70' : 'hover:bg-slate-50/70'}>
                         <td className="px-4 py-3.5">
                           <div className="font-bold text-slate-900">{safeText(emp.name)}</div>
                           <div className="text-[11px] text-slate-500">{safeText(emp.designation)} • {safeText(emp.department)}</div>
@@ -6998,6 +7812,30 @@ function ReportsView({ currentUser, clients = [], projects = [], tasks = [], eme
                         <td className="px-3 py-3.5 text-center font-bold text-indigo-700">{processing.length}</td>
                         <td className="px-3 py-3.5 text-center font-bold text-amber-700">{solution.length}</td>
                         <td className="px-3 py-3.5 text-center font-bold text-emerald-700">{closed.length}</td>
+                        <td className="px-3 py-3.5 text-center">
+                          {rescheduledTaskCount > 0 ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEmpReschPopup({
+                                  empName: emp.name,
+                                  designation: emp.designation,
+                                  groups: rescheduledTaskGroups,
+                                  totalReschedules: totalRescheduleCount,
+                                  totalExtraMins: totalAddedRescheduleMins
+                                })
+                              }
+                              className="inline-flex flex-col items-center px-2.5 py-1 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-extrabold cursor-pointer"
+                            >
+                              <span>{rescheduledTaskCount} Task{rescheduledTaskCount === 1 ? '' : 's'} ({totalRescheduleCount}x)</span>
+                              <span className="font-mono text-sky-700">
+                                +{minutesToHHMM(totalAddedRescheduleMins)}
+                              </span>
+                            </button>
+                          ) : (
+                            <span className="text-slate-400 font-bold">0</span>
+                          )}
+                        </td>
                         <td className="px-4 py-3.5 text-[11px]">
                           <div>Exp: <span className="font-bold">{expectedMins > 0 ? minutesToHHMM(expectedMins) : '0:00'}</span></div>
                           <div>
@@ -7024,6 +7862,191 @@ function ReportsView({ currentUser, clients = [], projects = [], tasks = [], eme
                 </tbody>
               </table>
             </div>
+
+            <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900">
+                    Employee Reschedule Details &amp; Complete History
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Tracks every rescheduled task per employee, total reschedule count, exact reschedule date/time, additional HH:MM, and original vs updated deadlines.
+                  </p>
+                </div>
+                <span className="px-3 py-1 rounded-full bg-sky-50 text-sky-700 border border-sky-200 text-xs font-extrabold">
+                  {totalRescheduledTasksAll} Rescheduled Task{totalRescheduledTasksAll === 1 ? '' : 's'} ({totalRescheduleEventsAll} Total Reschedules)
+                </span>
+              </div>
+
+              {empMetrics.filter((m) => m.rescheduledTaskCount > 0).length === 0 ? (
+                <div className="py-6 text-center text-xs text-slate-400">
+                  No tasks have been rescheduled for any employee yet.
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {empMetrics
+                    .filter((m) => m.rescheduledTaskCount > 0)
+                    .map((m) => (
+                      <div
+                        key={m.emp.id}
+                        className="rounded-2xl border border-sky-200 bg-sky-50/70 p-4 space-y-3"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <div className="text-xs font-extrabold text-slate-900">
+                              {safeText(m.emp.name)}{' '}
+                              <span className="text-[11px] font-semibold text-slate-500">
+                                ({safeText(m.emp.designation)})
+                              </span>
+                            </div>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[11px] font-extrabold">
+                              Rescheduled Tasks: {m.rescheduledTaskCount}
+                            </span>
+                            <span className="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-extrabold">
+                              Total Reschedules: {m.totalRescheduleCount}x
+                            </span>
+                            <span className="px-2.5 py-1 rounded-full bg-white text-sky-700 border border-sky-200 font-mono text-[11px] font-extrabold">
+                              Total Extra: +{minutesToHHMM(m.totalAddedRescheduleMins)}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="space-y-2.5">
+                          {m.rescheduledTaskGroups.map((grp) => (
+                            <div
+                              key={grp.taskCode}
+                              className="rounded-xl bg-white border border-sky-200 p-3.5 space-y-2"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="font-mono font-extrabold text-indigo-600 text-xs">
+                                    {safeText(grp.taskCode)}
+                                  </span>
+                                  <span className="font-extrabold text-slate-900 text-xs">
+                                    {safeText(grp.taskTitle)}
+                                  </span>
+                                  <StatusBadge status="Rescheduled" />
+                                  <StatusBadge status={grp.currentStatus} />
+                                </div>
+                                <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-extrabold">
+                                  Rescheduled {grp.records.length} time{grp.records.length === 1 ? '' : 's'}
+                                </span>
+                              </div>
+
+                              <div className="divide-y divide-slate-100">
+                                {grp.records.map((rec, idx) => (
+                                  <div
+                                    key={rec.id || idx}
+                                    className="py-2 first:pt-1 last:pb-0 flex flex-wrap items-center justify-between gap-2 text-[11px]"
+                                  >
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <span className="font-extrabold text-slate-800">
+                                        #{rec.attemptNumber || grp.records.length - idx}
+                                      </span>
+                                      <span className="text-slate-600">
+                                        Rescheduled On:{' '}
+                                        <span className="font-bold text-slate-900">
+                                          {safeText(rec.rescheduledOn, '—')}
+                                        </span>
+                                      </span>
+                                      <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-mono font-bold text-[10px]">
+                                        Additional: {safeText(rec.additionalTime)}
+                                      </span>
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-3 text-slate-600">
+                                      <span>
+                                        Original:{' '}
+                                        <span className="font-bold text-slate-800">
+                                          {safeText(rec.previousDeadlineAt) || formatDurationLabel(rec.originalDeadline)}
+                                        </span>
+                                      </span>
+                                      <span>
+                                        Updated Deadline:{' '}
+                                        <span className="font-extrabold text-sky-700">
+                                          {safeText(rec.updatedDeadlineAt) || formatDurationLabel(rec.rescheduledDeadline)}
+                                        </span>
+                                      </span>
+                                      <span>
+                                        By <span className="font-bold text-slate-800">{safeText(rec.managerName)}</span>
+                                      </span>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
+
+            {empReschPopup && (
+              <div
+                onClick={() => setEmpReschPopup(null)}
+                className="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4"
+              >
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-hidden shadow-2xl border border-slate-200 flex flex-col"
+                >
+                  <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                    <div>
+                      <div className="text-sm font-extrabold text-slate-900">
+                        Reschedule Details — {safeText(empReschPopup.empName)}
+                      </div>
+                      <div className="text-xs text-slate-500">
+                        {safeText(empReschPopup.designation)} • {empReschPopup.groups.length} Rescheduled Task(s) •{' '}
+                        {empReschPopup.totalReschedules} Total Reschedules (+{minutesToHHMM(empReschPopup.totalExtraMins)})
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setEmpReschPopup(null)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"
+                    >
+                      <Icon name="x" className="w-5 h-5" />
+                    </button>
+                  </div>
+                  <div className="p-5 overflow-y-auto space-y-3">
+                    {empReschPopup.groups.map((grp) => (
+                      <div key={grp.taskCode} className="rounded-xl bg-sky-50/70 border border-sky-200 p-3.5 space-y-2 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-mono font-bold text-indigo-600">{safeText(grp.taskCode)}</span>
+                            <span className="font-extrabold text-slate-900">{safeText(grp.taskTitle)}</span>
+                            <StatusBadge status="Rescheduled" />
+                          </div>
+                          <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-extrabold">
+                            {grp.records.length}x Rescheduled
+                          </span>
+                        </div>
+                        {grp.records.map((rec, idx) => (
+                          <div key={rec.id || idx} className="p-2.5 rounded-lg bg-white border border-sky-200 text-[11px] space-y-0.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-bold text-slate-900">
+                                #{rec.attemptNumber || grp.records.length - idx} • Rescheduled On: {safeText(rec.rescheduledOn)}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-mono font-bold text-[10px]">
+                                Additional: {safeText(rec.additionalTime)}
+                              </span>
+                            </div>
+                            <div className="text-slate-600">
+                              Original: <span className="font-bold">{safeText(rec.previousDeadlineAt) || formatDurationLabel(rec.originalDeadline)}</span> •{' '}
+                              Updated Deadline: <span className="font-bold text-sky-700">{safeText(rec.updatedDeadlineAt) || formatDurationLabel(rec.rescheduledDeadline)}</span> •{' '}
+                              By {safeText(rec.managerName)}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         );
       })()}
@@ -7046,12 +8069,34 @@ function ReportsView({ currentUser, clients = [], projects = [], tasks = [], eme
                 const expMins = durationToMinutes(t.expectedTime);
                 const doneMins = durationToMinutes(t.workDoneTime);
                 const isOvertime = expMins > 0 && doneMins > expMins;
+                const wasRescheduled = Boolean(t.isRescheduled || t.approvalStatus === 'Rescheduled' || t.additionalTime);
                 return (
-                  <tr key={t.id}>
+                  <tr key={t.id} className={wasRescheduled ? 'bg-sky-50/70' : undefined}>
                     <td className="px-5 py-3.5 font-mono font-bold text-indigo-600">{safeText(t.code)}</td>
-                    <td className="px-5 py-3.5 font-bold text-slate-900">{safeText(t.title)}</td>
+                    <td className="px-5 py-3.5 font-bold text-slate-900">
+                      <div>{safeText(t.title)}</div>
+                      {wasRescheduled && (
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-extrabold">
+                            Rescheduled{t.additionalTime ? ` (+${t.additionalTime})` : ''}
+                          </span>
+                          {t.rescheduledOn && (
+                            <span className="text-[10px] font-semibold text-slate-500">
+                              On: {safeText(t.rescheduledOn)}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </td>
                     <td className="px-5 py-3.5 text-slate-700">{safeText(t.assigneeName)}</td>
-                    <td className="px-5 py-3.5">{formatDurationLabel(t.expectedTime)}</td>
+                    <td className="px-5 py-3.5">
+                      <div>{formatDurationLabel(t.expectedTime)}</div>
+                      {wasRescheduled && t.updatedDeadlineAt && (
+                        <div className="text-[10px] font-semibold text-sky-700 mt-0.5">
+                          Deadline: {safeText(t.updatedDeadlineAt)}
+                        </div>
+                      )}
+                    </td>
                     <td className="px-5 py-3.5 font-bold">
                       {t.workDoneTime ? (
                         <span className={isOvertime ? 'text-rose-600' : 'text-emerald-600'}>
@@ -7076,6 +8121,297 @@ function ReportsView({ currentUser, clients = [], projects = [], tasks = [], eme
           </table>
         </div>
       )}
+
+      {activeReport === 'rescheduled' && (() => {
+        const employeeOptions = Array.from(
+          new Set(allRescheduleRecords.map((r) => r.employeeName).filter(Boolean))
+        );
+        const managerOptions = Array.from(
+          new Set(allRescheduleRecords.map((r) => r.managerName).filter(Boolean))
+        );
+        const totalAdditionalMins = filteredRescheduleRecords.reduce(
+          (sum, r) => sum + durationToMinutes(r.additionalTime),
+          0
+        );
+        const uniqueTasksCount = new Set(
+          filteredRescheduleRecords.map((r) => r.taskCode || r.taskId)
+        ).size;
+
+        return (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <div className="bg-sky-50/70 rounded-2xl p-4 border border-sky-200 shadow-xs">
+                <div className="text-[11px] font-bold text-sky-700">Total Rescheduled Tasks</div>
+                <div className="text-xl font-black text-slate-900 mt-1">
+                  {filteredRescheduleRecords.length}
+                  {filteredRescheduleRecords.length !== allRescheduleRecords.length && (
+                    <span className="text-xs font-bold text-slate-500 ml-1.5">
+                      / {allRescheduleRecords.length} total
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
+                <div className="text-[11px] font-bold text-slate-500">Unique Tasks Rescheduled</div>
+                <div className="text-xl font-black text-indigo-600 mt-1">{uniqueTasksCount}</div>
+              </div>
+              <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
+                <div className="text-[11px] font-bold text-slate-500">Total Additional Time Given</div>
+                <div className="text-xl font-black text-amber-600 mt-1">
+                  {totalAdditionalMins > 0 ? formatDurationLabel(minutesToHHMM(totalAdditionalMins)) : '00:00'}
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs space-y-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <div className="relative flex-1 min-w-[200px]">
+                  <Icon name="search" className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={reportSearch}
+                    onChange={(e) => setReportSearch(e.target.value)}
+                    placeholder="Search task, employee, project, manager..."
+                    className="w-full pl-9 pr-3.5 py-2 rounded-xl border border-slate-200 text-xs"
+                  />
+                </div>
+
+                <select
+                  aria-label="Filter by Employee"
+                  value={reschEmployeeFilter}
+                  onChange={(e) => setReschEmployeeFilter(e.target.value)}
+                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-white"
+                >
+                  <option value="ALL">All Employees</option>
+                  {employeeOptions.map((empName) => (
+                    <option key={empName} value={empName}>
+                      {empName}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  aria-label="Filter by Project"
+                  value={reschProjectFilter}
+                  onChange={(e) => setReschProjectFilter(e.target.value)}
+                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-white"
+                >
+                  <option value="ALL">All Projects</option>
+                  {safeProjects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {safeText(p.code)} • {safeText(p.name)}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  aria-label="Filter by Manager"
+                  value={reschManagerFilter}
+                  onChange={(e) => setReschManagerFilter(e.target.value)}
+                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-white"
+                >
+                  <option value="ALL">All Managers</option>
+                  {managerOptions.map((mgrName) => (
+                    <option key={mgrName} value={mgrName}>
+                      {mgrName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="font-bold text-slate-600">Date Range:</span>
+                  <input
+                    type="date"
+                    aria-label="Reschedule From Date"
+                    value={reschFromDate}
+                    onChange={(e) => setReschFromDate(e.target.value)}
+                    className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-white"
+                  />
+                  <span className="text-slate-400">to</span>
+                  <input
+                    type="date"
+                    aria-label="Reschedule To Date"
+                    value={reschToDate}
+                    onChange={(e) => setReschToDate(e.target.value)}
+                    className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-white"
+                  />
+                </div>
+                {(reportSearch ||
+                  reschEmployeeFilter !== 'ALL' ||
+                  reschProjectFilter !== 'ALL' ||
+                  reschManagerFilter !== 'ALL' ||
+                  reschFromDate ||
+                  reschToDate) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReportSearch('');
+                      setReschEmployeeFilter('ALL');
+                      setReschProjectFilter('ALL');
+                      setReschManagerFilter('ALL');
+                      setReschFromDate('');
+                      setReschToDate('');
+                    }}
+                    className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer"
+                  >
+                    Clear Filters
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-100">
+                  <tr>
+                    <th className="px-4 py-3.5">Task Name</th>
+                    <th className="px-4 py-3.5">Assigned Employee</th>
+                    <th className="px-4 py-3.5">Project Name</th>
+                    <th className="px-4 py-3.5 whitespace-nowrap">Rescheduled On</th>
+                    <th className="px-4 py-3.5 whitespace-nowrap">Original Deadline</th>
+                    <th className="px-4 py-3.5 whitespace-nowrap">Updated Deadline</th>
+                    <th className="px-4 py-3.5 whitespace-nowrap">Additional Time (HH:MM)</th>
+                    <th className="px-4 py-3.5 whitespace-nowrap">Manager Name</th>
+                    <th className="px-4 py-3.5">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredRescheduleRecords.length === 0 ? (
+                    <tr>
+                      <td colSpan={9} className="px-5 py-10 text-center text-slate-400">
+                        No rescheduled tasks found matching the selected filters.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredRescheduleRecords.map((rec) => {
+                      const taskHistoryList = allRescheduleRecords.filter(
+                        (r) => r.taskCode === rec.taskCode || r.taskId === rec.taskId
+                      );
+                      return (
+                        <tr key={rec.id} className="bg-sky-50/70 hover:bg-slate-50/70">
+                          <td className="px-4 py-3.5">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-mono font-bold text-indigo-600">{safeText(rec.taskCode)}</span>
+                              <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-extrabold">
+                                Rescheduled
+                              </span>
+                              {taskHistoryList.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setHistoryPopupTask({
+                                      taskCode: rec.taskCode,
+                                      taskTitle: rec.taskTitle,
+                                      records: taskHistoryList
+                                    })
+                                  }
+                                  className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-extrabold hover:bg-indigo-100 cursor-pointer"
+                                >
+                                  History ({taskHistoryList.length})
+                                </button>
+                              )}
+                            </div>
+                            <div className="font-bold text-slate-900 mt-0.5">{safeText(rec.taskTitle)}</div>
+                          </td>
+                          <td className="px-4 py-3.5 font-semibold text-slate-800">{safeText(rec.employeeName)}</td>
+                          <td className="px-4 py-3.5 text-slate-600">{safeText(rec.projectName)}</td>
+                          <td className="px-4 py-3.5 whitespace-nowrap">
+                            <div className="font-extrabold text-slate-900">{safeText(rec.rescheduledOn, '—')}</div>
+                            <div className="text-[10px] text-slate-500">Attempt #{rec.attemptNumber || 1}</div>
+                          </td>
+                          <td className="px-4 py-3.5 font-semibold text-slate-700 whitespace-nowrap">
+                            <div>{formatDurationLabel(rec.originalDeadline)}</div>
+                            {rec.previousDeadlineAt && (
+                              <div className="text-[10px] text-slate-500">{safeText(rec.previousDeadlineAt)}</div>
+                            )}
+                          </td>
+                          <td className="px-4 py-3.5 font-extrabold text-sky-700 whitespace-nowrap">
+                            <div>{safeText(rec.updatedDeadlineAt) || formatDurationLabel(rec.rescheduledDeadline)}</div>
+                            {rec.updatedDeadlineAt && (
+                              <div className="text-[10px] font-semibold text-slate-500">
+                                {formatDurationLabel(rec.rescheduledDeadline)}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-4 py-3.5 whitespace-nowrap">
+                            <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-mono font-extrabold text-[11px]">
+                              {safeText(rec.additionalTime)}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3.5 font-semibold text-slate-800 whitespace-nowrap">
+                            {safeText(rec.managerName)}
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <StatusBadge status="Rescheduled" />
+                              <StatusBadge status={rec.currentStatus} />
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {historyPopupTask && (
+              <div
+                onClick={() => setHistoryPopupTask(null)}
+                className="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4"
+              >
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-hidden shadow-2xl border border-slate-200 flex flex-col"
+                >
+                  <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                    <div>
+                      <div className="text-sm font-extrabold text-slate-900">
+                        Complete Reschedule History — {safeText(historyPopupTask.taskCode)}
+                      </div>
+                      <div className="text-xs text-slate-500">{safeText(historyPopupTask.taskTitle)}</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setHistoryPopupTask(null)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"
+                    >
+                      <Icon name="x" className="w-5 h-5" />
+                    </button>
+                  </div>
+                  <div className="p-5 overflow-y-auto space-y-2.5">
+                    {historyPopupTask.records.map((entry, idx) => (
+                      <div
+                        key={entry.id || idx}
+                        className="p-3.5 rounded-xl bg-sky-50/70 border border-sky-200 text-xs space-y-1"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-extrabold text-slate-900">
+                            Reschedule #{entry.attemptNumber || historyPopupTask.records.length - idx} • Rescheduled On:{' '}
+                            {safeText(entry.rescheduledOn)}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-mono font-bold text-[11px]">
+                            Additional Time: {safeText(entry.additionalTime)}
+                          </span>
+                        </div>
+                        <div className="text-slate-600">
+                          Updated Deadline:{' '}
+                          <span className="font-bold text-sky-700">
+                            {safeText(entry.updatedDeadlineAt) || formatDurationLabel(entry.rescheduledDeadline)}
+                          </span>{' '}
+                          • Manager: <span className="font-bold text-slate-800">{safeText(entry.managerName)}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {activeReport === 'projects' && (
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-x-auto">
@@ -8493,21 +9829,163 @@ function NexoraAiAssistant({
 // ============================================================================
 // 14B. NOTIFICATIONS SCREEN & ACTIVITY LOG SCREEN
 // ============================================================================
+function NotificationActionControls({
+  notification,
+  linkedTask,
+  linkedEmergency,
+  isAdminOrTL,
+  compact = false,
+  onApproveEmergency,
+  onRescheduleEmergency,
+  onApproveTaskFromNotif,
+  onRescheduleTaskFromNotif,
+  onCloseTaskFromNotif,
+  onOpenTaskDrawer,
+  onMarkRead,
+  onClosePanel
+}) {
+  const [rescheduleMode, setRescheduleMode] = useState(null);
+
+  const isEmgApproval =
+    (notification.type === 'emergency_approval' ||
+      safeText(notification.title).toLowerCase().includes('emergency task approval')) &&
+    !notification.resolved &&
+    isAdminOrTL;
+
+  const isTaskSolutionNotif =
+    notification.type === 'task_solution' ||
+    safeText(notification.title).toLowerCase().includes('solution provided');
+  const isTaskSolution = isTaskSolutionNotif && !notification.resolved && isAdminOrTL;
+  const taskReviewState = notification.reviewStatus || linkedTask?.approvalStatus;
+  const isRescheduled = taskReviewState === 'Rescheduled';
+  const isClosed = linkedTask?.status === 'Close';
+
+  const canReviewSubmittedTask =
+    isTaskSolution && !isClosed && !isRescheduled;
+  const isTaskRef = safeText(notification.refId).startsWith('TSK-');
+
+  const btnSize = compact ? 'px-2.5 py-1 rounded-lg text-[11px]' : 'px-3.5 py-1.5 rounded-xl text-xs';
+
+  return (
+    <div className="space-y-2 w-full">
+      <div className="flex flex-wrap items-center gap-1.5">
+        {isEmgApproval && (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setRescheduleMode(null);
+                onApproveEmergency?.(notification.refId);
+              }}
+              className={`${btnSize} bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer`}
+            >
+              Approve
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setRescheduleMode((prev) => (prev === 'emergency' ? null : 'emergency'))
+              }
+              className={`${btnSize} bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer`}
+            >
+              Reschedule
+            </button>
+          </>
+        )}
+
+        {canReviewSubmittedTask && (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                setRescheduleMode(null);
+                onCloseTaskFromNotif?.(notification.refId, 'Close');
+              }}
+              className={`${btnSize} bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer`}
+            >
+              Close Task
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                setRescheduleMode((prev) => (prev === 'task' ? null : 'task'))
+              }
+              className={`${btnSize} bg-amber-600 hover:bg-amber-700 text-white font-bold cursor-pointer`}
+            >
+              Reschedule
+            </button>
+          </>
+        )}
+
+        {!canReviewSubmittedTask && isTaskRef && onOpenTaskDrawer && (
+          <button
+            type="button"
+            onClick={() => {
+              onMarkRead?.(notification.id);
+              onClosePanel?.();
+              onOpenTaskDrawer?.(notification.refId);
+            }}
+            className={`${btnSize} bg-slate-100 hover:bg-indigo-100 text-slate-700 hover:text-indigo-700 font-bold cursor-pointer`}
+          >
+            Inspect Task
+          </button>
+        )}
+
+        {!canReviewSubmittedTask && !notification.read && onMarkRead && (
+          <button
+            type="button"
+            onClick={() => onMarkRead?.(notification.id)}
+            className={`${btnSize} border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-bold cursor-pointer`}
+          >
+            Mark Read
+          </button>
+        )}
+      </div>
+
+      {rescheduleMode === 'task' && canReviewSubmittedTask && (
+        <RescheduleTimeBox
+          compact={compact}
+          currentDeadline={linkedTask?.expectedTime}
+          onConfirm={(hhmm) => {
+            setRescheduleMode(null);
+            onRescheduleTaskFromNotif?.(notification.refId, hhmm, notification.id);
+          }}
+          onCancel={() => setRescheduleMode(null)}
+        />
+      )}
+
+      {rescheduleMode === 'emergency' && isEmgApproval && (
+        <RescheduleTimeBox
+          compact={compact}
+          currentDeadline={linkedEmergency?.endTime}
+          onConfirm={(hhmm) => {
+            setRescheduleMode(null);
+            onRescheduleEmergency?.(notification.refId, hhmm, notification.id);
+          }}
+          onCancel={() => setRescheduleMode(null)}
+        />
+      )}
+    </div>
+  );
+}
+
 function NotificationsScreenView({
   currentUser,
   notifications = [],
   tasks = [],
+  emergencyTasks = [],
   onMarkRead,
   onMarkAllRead,
   onApproveEmergency,
-  onRejectEmergency,
+  onRescheduleEmergency,
   onApproveTaskFromNotif,
-  onRejectTaskFromNotif,
+  onRescheduleTaskFromNotif,
   onCloseTaskFromNotif,
   onOpenTaskDrawer
 }) {
   const safeList = Array.isArray(notifications) ? notifications : [];
   const safeTasks = Array.isArray(tasks) ? tasks : [];
+  const safeEmergency = Array.isArray(emergencyTasks) ? emergencyTasks : [];
   const [filterStatus, setFilterStatus] = useState('ALL');
   const [filterType, setFilterType] = useState('ALL');
   const [search, setSearch] = useState('');
@@ -8617,37 +10095,19 @@ function NotificationsScreenView({
           </div>
         ) : (
           filteredNotifs.map((n) => {
-            const isEmgApproval =
-              (n.type === 'emergency_approval' ||
-                safeText(n.title).toLowerCase().includes('emergency task approval')) &&
-              !n.resolved &&
-              isAdminOrTL;
-
             const linkedTask = safeTasks.find((t) => t.id === n.refId || t.code === n.refId);
-            const isTaskSolutionNotif =
-              n.type === 'task_solution' ||
-              safeText(n.title).toLowerCase().includes('solution provided');
-            const isTaskSolution = isTaskSolutionNotif && !n.resolved && isAdminOrTL;
-            const taskReviewState = n.reviewStatus || linkedTask?.approvalStatus;
-            const canReviewSubmittedTask =
-              isTaskSolution &&
-              linkedTask?.status !== 'Close' &&
-              taskReviewState !== 'Approved' &&
-              taskReviewState !== 'Rejected';
-            const canCloseSubmittedTask =
-              isTaskSolution &&
-              (linkedTask ? linkedTask.status === 'Solution Provided' || taskReviewState === 'Approved' : true);
-
-            const isTaskRef = safeText(n.refId).startsWith('TSK-');
+            const linkedEmergency = safeEmergency.find((e) => e.id === n.refId || e.code === n.refId);
+            const taskReviewState = n.reviewStatus || linkedTask?.approvalStatus || linkedEmergency?.approvalStatus;
+            const addedTimeLabel = n.additionalTime || linkedTask?.additionalTime || linkedEmergency?.additionalTime;
 
             return (
               <div
                 key={n.id}
-                className={`p-5 flex flex-wrap items-start justify-between gap-4 transition ${
+                className={`p-5 flex flex-col gap-3 transition ${
                   !n.read ? 'bg-indigo-50/35' : 'hover:bg-slate-50/70'
                 }`}
               >
-                <div className="flex items-start gap-3.5 min-w-0 flex-1">
+                <div className="flex items-start gap-3.5 min-w-0">
                   <div
                     className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
                       n.type === 'emergency_approval'
@@ -8680,12 +10140,12 @@ function NotificationsScreenView({
                           Approved
                         </span>
                       )}
-                      {taskReviewState === 'Rejected' && (
-                        <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold">
-                          Rejected
+                      {taskReviewState === 'Rescheduled' && (
+                        <span className="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-bold">
+                          Rescheduled{addedTimeLabel ? ` (+${addedTimeLabel})` : ''}
                         </span>
                       )}
-                      {n.resolved && taskReviewState !== 'Rejected' && (
+                      {n.resolved && taskReviewState !== 'Rescheduled' && (
                         <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
                           {linkedTask?.status === 'Close' ? 'Closed' : 'Resolved'}
                         </span>
@@ -8695,77 +10155,20 @@ function NotificationsScreenView({
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  {isEmgApproval && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => onApproveEmergency?.(n.refId)}
-                        className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
-                      >
-                        Approve
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onRejectEmergency?.(n.refId)}
-                        className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
-                      >
-                        Reject
-                      </button>
-                    </>
-                  )}
-
-                  {canReviewSubmittedTask && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => onApproveTaskFromNotif?.(n.refId, n.id)}
-                        className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
-                      >
-                        Approve
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => onRejectTaskFromNotif?.(n.refId, n.id)}
-                        className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
-                      >
-                        Reject
-                      </button>
-                    </>
-                  )}
-
-                  {canCloseSubmittedTask && (
-                    <button
-                      type="button"
-                      onClick={() => onCloseTaskFromNotif?.(n.refId, 'Close')}
-                      className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
-                    >
-                      Close Task
-                    </button>
-                  )}
-
-                  {isTaskRef && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onMarkRead?.(n.id);
-                        onOpenTaskDrawer?.(n.refId);
-                      }}
-                      className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-indigo-100 text-slate-700 hover:text-indigo-700 text-xs font-bold cursor-pointer"
-                    >
-                      Inspect Task
-                    </button>
-                  )}
-
-                  {!n.read && (
-                    <button
-                      type="button"
-                      onClick={() => onMarkRead?.(n.id)}
-                      className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-bold cursor-pointer"
-                    >
-                      Mark Read
-                    </button>
-                  )}
+                <div className="pl-12">
+                  <NotificationActionControls
+                    notification={n}
+                    linkedTask={linkedTask}
+                    linkedEmergency={linkedEmergency}
+                    isAdminOrTL={isAdminOrTL}
+                    onApproveEmergency={onApproveEmergency}
+                    onRescheduleEmergency={onRescheduleEmergency}
+                    onApproveTaskFromNotif={onApproveTaskFromNotif}
+                    onRescheduleTaskFromNotif={onRescheduleTaskFromNotif}
+                    onCloseTaskFromNotif={onCloseTaskFromNotif}
+                    onOpenTaskDrawer={onOpenTaskDrawer}
+                    onMarkRead={onMarkRead}
+                  />
                 </div>
               </div>
             );
@@ -8820,8 +10223,11 @@ function ActivityLogView({ currentUser, activityLogs = [], onClearLogs }) {
 
   const actionBadgeClass = (act) => {
     const lower = safeText(act).toLowerCase();
-    if (lower.includes('delete') || lower.includes('reject')) {
+    if (lower.includes('delete')) {
       return 'bg-rose-50 text-rose-700 border-rose-200';
+    }
+    if (lower.includes('reschedule')) {
+      return 'bg-sky-50 text-sky-700 border-sky-200';
     }
     if (lower.includes('close') || lower.includes('approve') || lower.includes('completed') || lower.includes('restore')) {
       return 'bg-emerald-50 text-emerald-700 border-emerald-200';
@@ -8946,7 +10352,20 @@ function ActivityLogView({ currentUser, activityLogs = [], onClearLogs }) {
 // 15. MAIN APPLICATION SHELL
 // ============================================================================
 export default function App() {
-  const [company, setCompany] = useState(() => loadPersistentState(STORAGE_KEYS.COMPANY, DEFAULT_COMPANY));
+  const [company, setCompany] = useState(() => {
+    const loaded = loadPersistentState(STORAGE_KEYS.COMPANY, DEFAULT_COMPANY);
+    try {
+      if (!window.localStorage.getItem('tf_nexora_brand_v2')) {
+        window.localStorage.setItem('tf_nexora_brand_v2', '1');
+        if (loaded?.logoDataUrl) {
+          return { ...loaded, logoDataUrl: '' };
+        }
+      }
+    } catch {
+      // Ignore storage restrictions
+    }
+    return loaded;
+  });
   const [departments, setDepartments] = useState(() =>
     loadPersistentState(STORAGE_KEYS.DEPARTMENTS, DEFAULT_DEPARTMENTS)
   );
@@ -8956,17 +10375,31 @@ export default function App() {
     loadPersistentState(STORAGE_KEYS.EMPLOYEES, DEFAULT_EMPLOYEES)
   );
   const [projects, setProjects] = useState(() => loadPersistentState(STORAGE_KEYS.PROJECTS, DEFAULT_PROJECTS));
-  const [tasks, setTasks] = useState(() => loadPersistentState(STORAGE_KEYS.TASKS, DEFAULT_TASKS));
+  const [tasks, setTasks] = useState(() =>
+    loadPersistentState(STORAGE_KEYS.TASKS, DEFAULT_TASKS).map((t) =>
+      t?.approvalStatus === 'Rejected' ? { ...t, approvalStatus: 'Rescheduled' } : t
+    )
+  );
   const [emergencyTasks, setEmergencyTasks] = useState(() =>
-    loadPersistentState(STORAGE_KEYS.EMERGENCY_TASKS, DEFAULT_EMERGENCY_TASKS)
+    loadPersistentState(STORAGE_KEYS.EMERGENCY_TASKS, DEFAULT_EMERGENCY_TASKS).map((e) =>
+      e?.approvalStatus === 'Rejected' ? { ...e, approvalStatus: 'Rescheduled' } : e
+    )
   );
   const [users, setUsers] = useState(() => loadPersistentState(STORAGE_KEYS.USERS, DEFAULT_USERS));
   const [serials, setSerials] = useState(() => loadPersistentState(STORAGE_KEYS.SERIALS, DEFAULT_SERIALS));
   const [notifications, setNotifications] = useState(() =>
-    loadPersistentState(STORAGE_KEYS.NOTIFICATIONS, DEFAULT_NOTIFICATIONS)
+    loadPersistentState(STORAGE_KEYS.NOTIFICATIONS, DEFAULT_NOTIFICATIONS).map((n) => ({
+      ...n,
+      reviewStatus: n?.reviewStatus === 'Rejected' ? 'Rescheduled' : n?.reviewStatus,
+      title: safeText(n?.title).replace(/Task Rejected/gi, 'Task Rescheduled'),
+      message: safeText(n?.message).replace(/rejected the submitted solution/gi, 'rescheduled the submitted solution')
+    }))
   );
   const [activityLogs, setActivityLogs] = useState(() =>
     loadPersistentState(STORAGE_KEYS.ACTIVITY_LOGS, DEFAULT_ACTIVITY_LOGS)
+  );
+  const [rescheduleLogs, setRescheduleLogs] = useState(() =>
+    loadPersistentState(STORAGE_KEYS.RESCHEDULE_LOGS, [])
   );
 
   const [currentUser, setCurrentUser] = useState(null);
@@ -9095,6 +10528,7 @@ export default function App() {
   useEffect(() => savePersistentState(STORAGE_KEYS.SERIALS, serials), [serials]);
   useEffect(() => savePersistentState(STORAGE_KEYS.NOTIFICATIONS, notifications), [notifications]);
   useEffect(() => savePersistentState(STORAGE_KEYS.ACTIVITY_LOGS, activityLogs), [activityLogs]);
+  useEffect(() => savePersistentState(STORAGE_KEYS.RESCHEDULE_LOGS, rescheduleLogs), [rescheduleLogs]);
 
   const safeNotifications = Array.isArray(notifications) ? notifications : [];
 
@@ -9196,7 +10630,7 @@ export default function App() {
               refId: safeText(u.id),
               actorName: safeText(u.fullName || u.username),
               actorRole: safeText(u.role),
-              details: 'Logged into Techconz Nexora Tasks Management System.',
+              details: 'Logged into Nexora Task One Management System.',
               timestamp: `Today, ${formatClockNow()}`
             },
             ...(Array.isArray(prev) ? prev : [])
@@ -9325,11 +10759,51 @@ export default function App() {
     recordActivity('Tasks', 'Task Approved', targetTask.code, `Approved submitted task "${safeText(targetTask.title)}".`);
   };
 
-  const handleRejectSubmittedTask = (taskId, notifId) => {
+  const handleRescheduleSubmittedTask = (taskId, additionalHHMM, notifId) => {
+    const now = new Date();
     const nowClock = formatClockNow();
+    const localDate = now.toLocaleDateString('en-CA');
+    const rescheduledOn = formatExactDateTime(now);
     const targetTask = (Array.isArray(tasks) ? tasks : []).find((t) => t.id === taskId || t.code === taskId);
     if (!targetTask) return;
     const reviewer = safeText(currentUser?.fullName || currentUser?.username, 'Manager');
+    const addedMins = durationToMinutes(additionalHHMM);
+    const previousDeadline = safeText(targetTask.expectedTime, '0:00');
+    const originalDeadline = safeText(targetTask.originalDeadline || previousDeadline, '0:00');
+    const nextExpectedTime = minutesToHHMM(durationToMinutes(previousDeadline) + addedMins);
+    const baseDeadlineMs =
+      typeof targetTask.deadlineTimestamp === 'number'
+        ? targetTask.deadlineTimestamp
+        : now.getTime() + durationToMinutes(previousDeadline) * 60000;
+    const previousDeadlineAt =
+      safeText(targetTask.updatedDeadlineAt) || formatExactDateTime(new Date(baseDeadlineMs));
+    const nextDeadlineMs = baseDeadlineMs + addedMins * 60000;
+    const updatedDeadlineAt = formatExactDateTime(new Date(nextDeadlineMs));
+    const attemptNumber = (targetTask.rescheduleCount || 0) + 1;
+    const proj = (Array.isArray(projects) ? projects : []).find((p) => p.id === targetTask.projectId);
+
+    const historyEntry = {
+      id: `RSC-${Date.now()}`,
+      taskId: targetTask.id,
+      taskCode: safeText(targetTask.code),
+      taskTitle: safeText(targetTask.title),
+      employeeId: safeText(targetTask.assigneeId),
+      employeeName: safeText(targetTask.assigneeName, '—'),
+      projectId: safeText(targetTask.projectId),
+      projectName: proj ? `${safeText(proj.code)} • ${safeText(proj.name)}` : safeText(targetTask.projectId, '—'),
+      originalDeadline: previousDeadline,
+      previousDeadlineAt,
+      rescheduledDeadline: nextExpectedTime,
+      updatedDeadlineAt,
+      additionalTime: additionalHHMM,
+      managerName: reviewer,
+      rescheduledDate: localDate,
+      rescheduledTime: nowClock,
+      rescheduledOn,
+      attemptNumber,
+      attempt: attemptNumber,
+      status: 'Rescheduled'
+    };
 
     setTasks((prev) =>
       (Array.isArray(prev) ? prev : []).map((t) =>
@@ -9337,17 +10811,31 @@ export default function App() {
           ? {
               ...t,
               status: 'Processing',
-              approvalStatus: 'Rejected',
-              reviewedBy: reviewer,
-              reviewedAt: nowClock
+              originalDeadline,
+              expectedTime: nextExpectedTime,
+              deadlineTimestamp: nextDeadlineMs,
+              updatedDeadlineAt,
+              isRescheduled: true,
+              approvalStatus: 'Rescheduled',
+              additionalTime: additionalHHMM,
+              rescheduledBy: reviewer,
+              rescheduledAt: nowClock,
+              rescheduledDate: localDate,
+              rescheduledOn,
+              rescheduleCount: attemptNumber,
+              rescheduleHistory: [
+                historyEntry,
+                ...(Array.isArray(t.rescheduleHistory) ? t.rescheduleHistory : [])
+              ]
             }
           : t
       )
     );
+    setRescheduleLogs((prev) => [historyEntry, ...(Array.isArray(prev) ? prev : [])]);
     setNotifications((prev) => [
       ...(Array.isArray(prev) ? prev : []).map((n) =>
         n.id === notifId || (n.refId === targetTask.id && n.type === 'task_solution')
-          ? { ...n, resolved: true, read: true, reviewStatus: 'Rejected' }
+          ? { ...n, resolved: true, read: true, reviewStatus: 'Rescheduled', additionalTime: additionalHHMM }
           : n
       ),
       {
@@ -9356,14 +10844,19 @@ export default function App() {
         refId: targetTask.id,
         targetRole: 'Employee',
         targetEmployeeId: targetTask.assigneeId,
-        title: `Task Rejected (${safeText(targetTask.code)})`,
-        message: `${reviewer} rejected the submitted solution for "${safeText(targetTask.title)}". Please review and resubmit.`,
+        title: `Task Rescheduled (${safeText(targetTask.code)})`,
+        message: `${reviewer} rescheduled "${safeText(targetTask.title)}" on ${rescheduledOn} with +${additionalHHMM} additional time (Updated Deadline: ${updatedDeadlineAt} • ${nextExpectedTime}). Please continue and resubmit.`,
         time: nowClock,
         read: false,
         resolved: true
       }
     ]);
-    recordActivity('Tasks', 'Task Rejected', targetTask.code, `Rejected submitted task "${safeText(targetTask.title)}" for rework.`);
+    recordActivity(
+      'Tasks',
+      'Task Rescheduled',
+      targetTask.code,
+      `Rescheduled "${safeText(targetTask.title)}" on ${rescheduledOn} with +${additionalHHMM} additional time (Updated Deadline: ${updatedDeadlineAt}).`
+    );
   };
 
   const handleCreateTask = (data) => {
@@ -9418,14 +10911,56 @@ export default function App() {
     recordActivity('Emergency Tasks', 'TL Approved', emgId, `Approved emergency work log ${emgId}.`);
   };
 
-  const handleRejectEmergency = (emgId) => {
+  const handleRescheduleEmergency = (emgId, additionalHHMM, notifId) => {
+    const nowClock = formatClockNow();
+    const targetEmg = (Array.isArray(emergencyTasks) ? emergencyTasks : []).find(
+      (e) => e.id === emgId || e.code === emgId
+    );
+    if (!targetEmg) return;
+    const reviewer = safeText(currentUser?.fullName || currentUser?.username, 'Manager');
+    const addedMins = durationToMinutes(additionalHHMM);
+    const nextEndMins = durationToMinutes(targetEmg.endTime) + addedMins;
+    const nextEndTime = `${String(Math.floor(nextEndMins / 60)).padStart(2, '0')}:${String(nextEndMins % 60).padStart(2, '0')}`;
+
     setEmergencyTasks((prev) =>
-      (Array.isArray(prev) ? prev : []).map((e) => (e.id === emgId ? { ...e, approvalStatus: 'Rejected' } : e))
+      (Array.isArray(prev) ? prev : []).map((e) =>
+        e.id === targetEmg.id
+          ? {
+              ...e,
+              approvalStatus: 'Rescheduled',
+              endTime: nextEndTime,
+              additionalTime: additionalHHMM,
+              rescheduledBy: reviewer,
+              rescheduledAt: nowClock
+            }
+          : e
+      )
     );
-    setNotifications((prev) =>
-      (Array.isArray(prev) ? prev : []).map((n) => (n.refId === emgId ? { ...n, resolved: true, read: true } : n))
+    setNotifications((prev) => [
+      ...(Array.isArray(prev) ? prev : []).map((n) =>
+        n.id === notifId || n.refId === targetEmg.id
+          ? { ...n, resolved: true, read: true, reviewStatus: 'Rescheduled', additionalTime: additionalHHMM }
+          : n
+      ),
+      {
+        id: `NTF-${Date.now()}`,
+        type: 'task_reviewed',
+        refId: targetEmg.id,
+        targetRole: 'Employee',
+        targetEmployeeId: targetEmg.employeeId,
+        title: `Emergency Task Rescheduled (${safeText(targetEmg.code)})`,
+        message: `${reviewer} rescheduled "${safeText(targetEmg.title)}" with +${additionalHHMM} additional time (New End Time: ${nextEndTime}).`,
+        time: nowClock,
+        read: false,
+        resolved: true
+      }
+    ]);
+    recordActivity(
+      'Emergency Tasks',
+      'TL Rescheduled',
+      targetEmg.code,
+      `Rescheduled emergency work log ${targetEmg.code} with +${additionalHHMM} additional time (New End Time: ${nextEndTime}).`
     );
-    recordActivity('Emergency Tasks', 'TL Rejected', emgId, `Rejected emergency work log ${emgId}.`);
   };
 
   const handleBackupData = () => {
@@ -9444,6 +10979,7 @@ export default function App() {
         serials,
         notifications,
         activityLogs,
+        rescheduleLogs,
         settings: {
           darkMode,
           lang,
@@ -9491,6 +11027,7 @@ export default function App() {
         if (parsed.serials && typeof parsed.serials === 'object') setSerials(parsed.serials);
         if (Array.isArray(parsed.notifications)) setNotifications(parsed.notifications);
         if (Array.isArray(parsed.activityLogs)) setActivityLogs(parsed.activityLogs);
+        if (Array.isArray(parsed.rescheduleLogs)) setRescheduleLogs(parsed.rescheduleLogs);
         if (parsed.settings && typeof parsed.settings === 'object') {
           if (typeof parsed.settings.darkMode === 'boolean') setDarkMode(parsed.settings.darkMode);
           if (parsed.settings.lang === 'EN' || parsed.settings.lang === 'TA') setLang(parsed.settings.lang);
@@ -9559,20 +11096,15 @@ export default function App() {
           }`}
         >
           <div className="p-5 space-y-5 overflow-y-auto no-scrollbar">
-            <div className="flex items-center justify-center px-2 py-1 min-h-[44px]">
+            <div className="flex items-center justify-center px-2 py-1.5 min-h-[52px]">
               {company?.logoDataUrl ? (
-                <img
+                <TransparentLogo
                   src={company.logoDataUrl}
                   alt={safeText(company?.name, 'Company Logo')}
-                  className="max-h-10 max-w-full w-auto h-auto object-contain select-none"
+                  className="max-h-11 max-w-full w-auto h-auto object-contain select-none"
                 />
               ) : (
-                <div
-                  style={{ backgroundColor: 'var(--tf-primary, #4f46e5)' }}
-                  className="w-9 h-9 rounded-xl text-white font-black text-xs flex items-center justify-center shadow-xs shrink-0 select-none"
-                >
-                  {getInitials(company?.name) || 'TF'}
-                </div>
+                <NexoraBrandLogo theme={darkMode ? 'dark' : 'light'} size="md" />
               )}
             </div>
 
@@ -9727,35 +11259,125 @@ export default function App() {
                 >
                   <Icon name="bell" className="w-4 h-4 text-indigo-600" />
                   {unreadCount > 0 && (
-                    <span className="w-2 h-2 rounded-full bg-rose-500 absolute top-1.5 right-1.5" />
+                    <span
+                      aria-label={`${unreadCount} unread notifications`}
+                      className="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-extrabold leading-none flex items-center justify-center absolute -top-1.5 -right-1.5 shadow-sm ring-2 ring-white dark:ring-slate-900"
+                    >
+                      {unreadCount > 99 ? '99+' : unreadCount}
+                    </span>
                   )}
                 </button>
 
                 {notifOpen && (
-                  <div className="absolute right-0 mt-2 w-80 bg-white text-slate-900 rounded-2xl shadow-2xl border border-slate-200 overflow-hidden z-50">
-                    <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
-                      <span className="text-xs font-extrabold">Notifications ({myNotifications.length})</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setNotifOpen(false);
-                          setActiveTab('notifications');
-                        }}
-                        className="text-[11px] font-bold text-indigo-600 hover:underline cursor-pointer"
-                      >
-                        Open Center
-                      </button>
+                  <div className="absolute right-0 mt-2 w-96 max-w-[92vw] bg-white text-slate-900 rounded-2xl shadow-2xl border border-slate-200 overflow-hidden z-50">
+                    <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-extrabold">Notifications ({myNotifications.length})</span>
+                        {unreadCount > 0 && (
+                          <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold">
+                            {unreadCount} Unread
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-3">
+                        {unreadCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const visibleIds = new Set(myNotifications.map((item) => item.id));
+                              setNotifications((prev) =>
+                                prev.map((n) => (visibleIds.has(n.id) ? { ...n, read: true } : n))
+                              );
+                            }}
+                            className="text-[11px] font-bold text-slate-500 hover:text-indigo-600 hover:underline cursor-pointer"
+                          >
+                            Mark All Read
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setNotifOpen(false);
+                            setActiveTab('notifications');
+                          }}
+                          className="text-[11px] font-bold text-indigo-600 hover:underline cursor-pointer"
+                        >
+                          Open Center
+                        </button>
+                      </div>
                     </div>
-                    <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                    <div className="max-h-[440px] overflow-y-auto divide-y divide-slate-100">
                       {myNotifications.length === 0 ? (
                         <div className="p-6 text-center text-xs text-slate-400">No notifications</div>
                       ) : (
-                        myNotifications.slice(0, 5).map((n) => (
-                          <div key={n.id} className="p-3.5 text-xs space-y-1 hover:bg-slate-50">
-                            <div className="font-bold text-slate-900">{safeText(n.title)}</div>
-                            <p className="text-[11px] text-slate-500 line-clamp-2">{safeText(n.message)}</p>
-                          </div>
-                        ))
+                        myNotifications.slice(0, 15).map((n) => {
+                          const linkedTask = (Array.isArray(tasks) ? tasks : []).find(
+                            (t) => t.id === n.refId || t.code === n.refId
+                          );
+                          const linkedEmergency = (Array.isArray(emergencyTasks) ? emergencyTasks : []).find(
+                            (e) => e.id === n.refId || e.code === n.refId
+                          );
+                          const taskReviewState =
+                            n.reviewStatus || linkedTask?.approvalStatus || linkedEmergency?.approvalStatus;
+                          const addedTimeLabel =
+                            n.additionalTime || linkedTask?.additionalTime || linkedEmergency?.additionalTime;
+
+                          return (
+                            <div
+                              key={n.id}
+                              className={`p-3.5 text-xs space-y-2 ${
+                                !n.read ? 'bg-indigo-50/35' : 'hover:bg-slate-50/70'
+                              }`}
+                            >
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {!n.read && (
+                                  <span className="w-2 h-2 rounded-full bg-indigo-600 shrink-0" />
+                                )}
+                                <span className="font-bold text-slate-900">{safeText(n.title)}</span>
+                                {n.refId && (
+                                  <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[10px] font-bold">
+                                    {safeText(n.refId)}
+                                  </span>
+                                )}
+                                {taskReviewState === 'Approved' && (
+                                  <span className="px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                                    Approved
+                                  </span>
+                                )}
+                                {taskReviewState === 'Rescheduled' && (
+                                  <span className="px-1.5 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-bold">
+                                    Rescheduled{addedTimeLabel ? ` (+${addedTimeLabel})` : ''}
+                                  </span>
+                                )}
+                                {n.resolved && taskReviewState !== 'Rescheduled' && (
+                                  <span className="px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                                    {linkedTask?.status === 'Close' ? 'Closed' : 'Resolved'}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[11px] text-slate-500 leading-relaxed">{safeText(n.message)}</p>
+                              <NotificationActionControls
+                                notification={n}
+                                linkedTask={linkedTask}
+                                linkedEmergency={linkedEmergency}
+                                isAdminOrTL={isAdminOrTL}
+                                compact
+                                onApproveEmergency={handleApproveEmergency}
+                                onRescheduleEmergency={handleRescheduleEmergency}
+                                onApproveTaskFromNotif={handleApproveSubmittedTask}
+                                onRescheduleTaskFromNotif={handleRescheduleSubmittedTask}
+                                onCloseTaskFromNotif={handleTaskStatusChange}
+                                onOpenTaskDrawer={(taskId) => setSelectedTaskId(taskId)}
+                                onMarkRead={(id) =>
+                                  setNotifications((prev) =>
+                                    prev.map((item) => (item.id === id ? { ...item, read: true } : item))
+                                  )
+                                }
+                                onClosePanel={() => setNotifOpen(false)}
+                              />
+                            </div>
+                          );
+                        })
                       )}
                     </div>
                   </div>
@@ -9953,6 +11575,8 @@ export default function App() {
                   recordActivity('Tasks', 'Deleted Task', id, `Deleted task ${id}.`);
                 }}
                 onTaskStatusChange={handleTaskStatusChange}
+                onApproveTask={handleApproveSubmittedTask}
+                onRescheduleTask={handleRescheduleSubmittedTask}
                 onOpenTaskDrawer={(taskId) => setSelectedTaskId(taskId)}
               />
             )}
@@ -9989,7 +11613,7 @@ export default function App() {
                   recordActivity('Emergency Tasks', 'Logged Emergency', code, `Logged emergency work "${safeText(payload.title)}".`);
                 }}
                 onApproveEmergencyTask={handleApproveEmergency}
-                onRejectEmergencyTask={handleRejectEmergency}
+                onRescheduleEmergencyTask={handleRescheduleEmergency}
               />
             )}
 
@@ -9998,6 +11622,7 @@ export default function App() {
                 currentUser={currentUser}
                 notifications={myNotifications}
                 tasks={tasks}
+                emergencyTasks={emergencyTasks}
                 onMarkRead={(id) =>
                   setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)))
                 }
@@ -10005,9 +11630,9 @@ export default function App() {
                   setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))
                 }
                 onApproveEmergency={handleApproveEmergency}
-                onRejectEmergency={handleRejectEmergency}
+                onRescheduleEmergency={handleRescheduleEmergency}
                 onApproveTaskFromNotif={handleApproveSubmittedTask}
-                onRejectTaskFromNotif={handleRejectSubmittedTask}
+                onRescheduleTaskFromNotif={handleRescheduleSubmittedTask}
                 onCloseTaskFromNotif={handleTaskStatusChange}
                 onOpenTaskDrawer={(taskId) => setSelectedTaskId(taskId)}
               />
@@ -10029,6 +11654,7 @@ export default function App() {
                 tasks={tasks}
                 emergencyTasks={emergencyTasks}
                 employees={employees}
+                rescheduleLogs={rescheduleLogs}
               />
             )}
 
@@ -10060,6 +11686,8 @@ export default function App() {
           currentUser={currentUser}
           onClose={() => setSelectedTaskId(null)}
           onTaskStatusChange={handleTaskStatusChange}
+          onApproveTask={handleApproveSubmittedTask}
+          onRescheduleTask={handleRescheduleSubmittedTask}
           onUpdateTask={(id, patch) =>
             setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)))
           }

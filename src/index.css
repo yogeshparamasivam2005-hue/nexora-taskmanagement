@@ -128,6 +128,17 @@
 .tf-dark .text-rose-600 {
   color: #fecdd3 !important;
 }
+.tf-dark .bg-sky-50,
+.tf-dark .bg-sky-50\/70 {
+  background-color: rgba(12, 74, 110, 0.45) !important;
+}
+.tf-dark .border-sky-200,
+.tf-dark .border-sky-200\/80 {
+  border-color: rgba(56, 189, 248, 0.4) !important;
+}
+.tf-dark .text-sky-700 {
+  color: #7dd3fc !important;
+}
 .tf-dark input,
 .tf-dark select,
 .tf-dark textarea {
