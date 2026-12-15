@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useId } from 'react';
 
 // ============================================================================
 // ERROR BOUNDARY FOR SAFE RUNTIME RECOVERY
@@ -2093,25 +2093,27 @@ function NexoraBrandLogo({ theme = 'dark', size = 'md', className = '' }) {
     };
   }, []);
 
+  const rawGradId = useId();
+  const gradId = `nexoraGrad-${String(rawGradId).replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const isLight = theme === 'light';
   const sizeCfg =
     size === 'lg'
       ? {
           gap: 'gap-3',
-          icon: 'w-11 h-11',
+          icon: 'w-9 h-11',
           title: 'text-[22px] tracking-[0.2em]',
           sub: 'text-[11px] tracking-[0.28em] min-h-[15px]'
         }
       : size === 'sm'
       ? {
           gap: 'gap-2',
-          icon: 'w-8 h-8',
+          icon: 'w-7 h-8',
           title: 'text-[15px] tracking-[0.17em]',
           sub: 'text-[8.5px] tracking-[0.23em] min-h-[12px]'
         }
       : {
           gap: 'gap-2.5',
-          icon: 'w-9 h-9',
+          icon: 'w-8 h-10',
           title: 'text-[18px] tracking-[0.18em]',
           sub: 'text-[9.5px] tracking-[0.25em] min-h-[13px]'
         };
@@ -2119,22 +2121,22 @@ function NexoraBrandLogo({ theme = 'dark', size = 'md', className = '' }) {
   return (
     <div className={`inline-flex items-center ${sizeCfg.gap} select-none ${className}`}>
       <svg
-        viewBox="0 0 40 40"
+        viewBox="0 0 96 118"
         className={`${sizeCfg.icon} shrink-0`}
         fill="none"
         aria-hidden="true"
       >
         <path
-          d="M6 16C15 14 23 8 34 3C34 8 33 11 31 12.5C23 16 14 20 6 21Z"
-          fill="#ff6b00"
+          d="M84 4L84 22C84 34 76 41 61 46C44 51 28 56 19 69C12 61 11 49 12 40C13 28 24 23 42 18L84 4Z"
+          fill="#ff6d00"
         />
         <path
-          d="M6 28.5C15 26 23 19 34 14C34 19 33 22.5 31 24C23 27.5 14 31.5 6 32.5Z"
-          fill="#ff6b00"
+          d="M84 45L84 63C84 75 76 82 61 87C44 92 28 97 19 110C12 102 11 90 12 81C13 69 24 64 42 59L84 45Z"
+          fill="#ff6d00"
         />
         <path
-          d="M17 36.5L34 25L34 34C34 35.5 32.8 36.5 31 36.5Z"
-          fill="#ff6b00"
+          d="M84 77L46 98L84 114Z"
+          fill="#ff6d00"
         />
       </svg>
       <div className="text-left leading-none">
@@ -2143,10 +2145,10 @@ function NexoraBrandLogo({ theme = 'dark', size = 'md', className = '' }) {
             isLight ? 'text-slate-900' : 'text-white'
           }`}
         >
-          NEX<span style={{ color: '#ff6b00' }}>O</span>RA
+          NEX<span style={{ color: '#ff6d00' }}>O</span>RA
         </div>
         <div
-          style={{ color: '#ff6b00' }}
+          style={{ color: '#ff6d00' }}
           className={`${sizeCfg.sub} font-bold uppercase mt-1 whitespace-nowrap`}
         >
           {charCount > 0 ? fullText.slice(0, charCount) : '\u00A0'}
@@ -2978,50 +2980,167 @@ function DashboardView({
     setEmergencyModalOpen(false);
   };
 
+  const safeTotalTasks = Math.max(1, counts.total);
   const kpiCards = [
-    { key: 'ALL', label: 'Total Tasks', value: counts.total, accent: 'text-indigo-600' },
-    { key: 'Open', label: 'Open', value: counts.open, accent: 'text-sky-600' },
-    { key: 'Processing', label: 'Processing', value: counts.processing, accent: 'text-indigo-600' },
-    { key: 'Solution Provided', label: 'Solution Provided', value: counts.solution, accent: 'text-amber-600' },
-    { key: 'Close', label: 'Closed', value: counts.closed, accent: 'text-emerald-600' }
+    {
+      key: 'ALL',
+      label: 'Total Tasks',
+      value: counts.total,
+      icon: 'tasks',
+      trend: `${Math.round(((counts.closed + counts.solution) / safeTotalTasks) * 100)}% progress`,
+      accentHex: 'var(--tf-primary, #4f46e5)',
+      iconStyle: { background: 'linear-gradient(135deg, var(--tf-primary, #4f46e5), var(--tf-secondary, #0d9488))' },
+      cardClass: darkMode
+        ? 'bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950/50 border-slate-700/80 text-slate-100'
+        : 'bg-gradient-to-br from-white via-indigo-50/45 to-sky-50/75 border-slate-200/85 text-slate-900',
+      waveColor: '#3b82f6',
+      wavePath: 'M0,26 C28,22 44,12 72,15 C100,18 118,8 148,12 C175,16 196,6 220,9 L220,38 L0,38 Z'
+    },
+    {
+      key: 'Open',
+      label: 'Open',
+      value: counts.open,
+      icon: 'folder',
+      trend: `${Math.round((counts.open / safeTotalTasks) * 100)}% of total`,
+      accentHex: '#059669',
+      iconStyle: { background: 'linear-gradient(135deg, #10b981, #0d9488)' },
+      cardClass: darkMode
+        ? 'bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/45 border-slate-700/80 text-slate-100'
+        : 'bg-gradient-to-br from-white via-emerald-50/45 to-teal-50/70 border-emerald-200/70 text-slate-900',
+      waveColor: '#10b981',
+      wavePath: 'M0,29 C30,27 52,18 82,21 C110,24 134,12 162,15 C188,18 202,9 220,12 L220,38 L0,38 Z'
+    },
+    {
+      key: 'Processing',
+      label: 'Processing',
+      value: counts.processing,
+      icon: 'activity',
+      trend: `${Math.round((counts.processing / safeTotalTasks) * 100)}% active`,
+      accentHex: '#7c3aed',
+      iconStyle: { background: 'linear-gradient(135deg, #8b5cf6, #6366f1)' },
+      cardClass: darkMode
+        ? 'bg-gradient-to-br from-slate-900 via-slate-900 to-violet-950/45 border-slate-700/80 text-slate-100'
+        : 'bg-gradient-to-br from-white via-violet-50/45 to-indigo-50/70 border-violet-200/70 text-slate-900',
+      waveColor: '#8b5cf6',
+      wavePath: 'M0,25 C34,28 58,15 88,19 C116,23 140,14 168,17 C194,20 206,11 220,14 L220,38 L0,38 Z'
+    },
+    {
+      key: 'Solution Provided',
+      label: 'Solution Provided',
+      value: counts.solution,
+      icon: 'alert',
+      trend: `${Math.round((counts.solution / safeTotalTasks) * 100)}% awaiting close`,
+      accentHex: '#d97706',
+      iconStyle: { background: 'linear-gradient(135deg, #f59e0b, #ea580c)' },
+      cardClass: darkMode
+        ? 'bg-gradient-to-br from-slate-900 via-slate-900 to-amber-950/45 border-slate-700/80 text-slate-100'
+        : 'bg-gradient-to-br from-white via-amber-50/50 to-orange-50/70 border-amber-200/70 text-slate-900',
+      waveColor: '#f59e0b',
+      wavePath: 'M0,28 C28,23 56,25 84,16 C112,8 142,20 172,14 C194,10 208,14 220,10 L220,38 L0,38 Z'
+    },
+    {
+      key: 'Close',
+      label: 'Closed',
+      value: counts.closed,
+      icon: 'chart',
+      trend: `${Math.round((counts.closed / safeTotalTasks) * 100)}% closed`,
+      accentHex: '#16a34a',
+      iconStyle: { background: 'linear-gradient(135deg, #22c55e, #059669)' },
+      cardClass: darkMode
+        ? 'bg-gradient-to-br from-slate-900 via-slate-900 to-green-950/45 border-slate-700/80 text-slate-100'
+        : 'bg-gradient-to-br from-white via-emerald-50/45 to-green-50/75 border-emerald-200/75 text-slate-900',
+      waveColor: '#22c55e',
+      wavePath: 'M0,30 C36,27 64,22 92,16 C122,10 148,18 176,10 C196,5 208,7 220,5 L220,38 L0,38 Z'
+    }
   ];
 
   const cardSurface = darkMode
-    ? 'bg-slate-900 border-slate-800 text-slate-100'
-    : 'bg-white border-slate-200/80 text-slate-900 shadow-xs';
+    ? 'bg-slate-900 border-slate-800 text-slate-100 shadow-sm'
+    : 'bg-white border-slate-200/85 text-slate-900 shadow-xs';
 
   const donutRadius = 54;
   const donutCircumference = 2 * Math.PI * donutRadius;
 
   return (
-    <div className="space-y-6 relative pb-12">
-      <div className="rounded-2xl p-6 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white shadow-md flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="text-[11px] font-extrabold uppercase tracking-wider text-indigo-300">
-            {safeText(currentUser?.role)} Workspace
+    <div className="space-y-5 relative pb-12">
+      <div
+        style={{
+          background:
+            'linear-gradient(122deg, #071326 0%, #0d1f3c 38%, var(--tf-primary, #4f46e5) 84%, var(--tf-secondary, #0d9488) 120%)'
+        }}
+        className="rounded-2xl p-6 text-white shadow-lg relative overflow-hidden flex flex-wrap items-center justify-between gap-5"
+      >
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 800 180"
+          preserveAspectRatio="none"
+          className="pointer-events-none absolute inset-0 w-full h-full opacity-25"
+        >
+          <path
+            d="M0,130 C160,65 320,165 520,85 C640,35 730,75 800,30 L800,180 L0,180 Z"
+            fill="rgba(255,255,255,0.12)"
+          />
+          <path
+            d="M280,180 C430,95 570,135 800,55 L800,180 Z"
+            fill="rgba(255,255,255,0.08)"
+          />
+        </svg>
+
+        <div className="space-y-2 relative z-10 max-w-2xl">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/12 backdrop-blur-md border border-white/15 text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
+            <span className="w-4 h-4 rounded-full bg-amber-400/20 flex items-center justify-center text-amber-300">
+              ★
+            </span>
+            <span>{safeText(currentUser?.role)} Workspace</span>
           </div>
-          <h2 className="text-xl sm:text-2xl font-black tracking-tight">
-            Welcome back, {safeText(currentUser?.fullName)}
+          <h2 className="text-2xl sm:text-[28px] font-black tracking-tight leading-tight">
+            Welcome back,{' '}
+            <span className="text-sky-300">{safeText(currentUser?.fullName)}!</span>
           </h2>
-          <p className="text-xs text-slate-300">
-            {safeProjects.length} active projects • {counts.emergencyPending} emergency approval(s) pending
+          <p className="text-xs text-slate-200/90 leading-relaxed">
+            Manage your tasks, track progress and achieve more efficiently •{' '}
+            <span className="font-bold text-white">{safeProjects.length} active projects</span> •{' '}
+            <span className="font-bold text-amber-200">
+              {counts.emergencyPending} emergency approval(s) pending
+            </span>
           </p>
         </div>
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => onNavigate?.('tasks')}
-            className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-extrabold cursor-pointer transition"
+
+        <div className="flex items-center gap-4 relative z-10">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => onNavigate?.('tasks')}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-900 text-xs font-extrabold shadow-md cursor-pointer transition"
+            >
+              <Icon name="dashboard" className="w-3.5 h-3.5 text-indigo-600" />
+              <span>Open Task Board</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate?.('emergency')}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-red-600 hover:from-rose-600 hover:to-red-700 text-white text-xs font-extrabold shadow-md cursor-pointer transition"
+            >
+              <Icon name="alert" className="w-3.5 h-3.5" />
+              <span>Emergency Tasks ({safeEmergency.length})</span>
+            </button>
+          </div>
+
+          <div
+            aria-hidden="true"
+            className="hidden xl:flex items-center gap-2 px-3 py-2 rounded-xl bg-white/10 backdrop-blur-md border border-white/15"
           >
-            Open Task Board
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate?.('emergency')}
-            className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold cursor-pointer transition"
-          >
-            Emergency Tasks ({safeEmergency.length})
-          </button>
+            <div className="flex items-end gap-1 h-8">
+              <span className="w-1.5 h-3 rounded-t bg-sky-300/70" />
+              <span className="w-1.5 h-5 rounded-t bg-sky-300/85" />
+              <span className="w-1.5 h-4 rounded-t bg-emerald-300/85" />
+              <span className="w-1.5 h-7 rounded-t bg-amber-300" />
+            </div>
+            <div className="text-[10px] leading-tight text-white/90 font-bold">
+              <div>Nexora</div>
+              <div className="text-orange-300 font-black">Task One</div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -3033,45 +3152,91 @@ function DashboardView({
               key={card.key}
               type="button"
               onClick={() => setStatusFilter(card.key)}
-              className={`rounded-2xl p-4 text-left border transition cursor-pointer ${cardSurface} ${
-                selected ? 'ring-2 ring-indigo-500 border-indigo-500' : 'hover:border-indigo-300'
-              }`}
+              style={
+                selected
+                  ? { boxShadow: '0 0 0 2px var(--tf-primary, #4f46e5)' }
+                  : undefined
+              }
+              className={`rounded-2xl pt-4 px-4 pb-0 text-left border transition-all duration-200 cursor-pointer relative overflow-hidden shadow-xs hover:-translate-y-0.5 hover:shadow-md ${card.cardClass}`}
             >
-              <div className="text-[11px] font-bold text-slate-500">{card.label}</div>
-              <div className={`text-2xl font-black mt-1 ${card.accent}`}>{card.value}</div>
+              <div className="flex items-start gap-3 relative z-10">
+                <div
+                  style={card.iconStyle}
+                  className="w-10 h-10 rounded-xl text-white flex items-center justify-center shadow-sm shrink-0"
+                >
+                  <Icon name={card.icon} className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className={`text-[11px] font-bold truncate ${darkMode ? 'text-slate-300' : 'text-slate-600'}`}>
+                    {card.label}
+                  </div>
+                  <div className="text-2xl font-black leading-tight mt-0.5">{card.value}</div>
+                </div>
+              </div>
+
+              <div className="relative z-10 pt-3 pb-2.5 flex items-center justify-between">
+                <span className="text-[10px] font-extrabold text-emerald-600 dark:text-emerald-400">
+                  ↑ {card.trend}
+                </span>
+              </div>
+
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 220 38"
+                preserveAspectRatio="none"
+                className="pointer-events-none absolute inset-x-0 bottom-0 w-full h-9 opacity-25"
+              >
+                <path d={card.wavePath} fill={card.waveColor} />
+              </svg>
             </button>
           );
         })}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className={`lg:col-span-5 rounded-2xl p-5 border flex flex-col justify-start gap-4 ${cardSurface}`}>
+        <div className={`lg:col-span-5 rounded-2xl p-5 border flex flex-col justify-between gap-4 ${cardSurface}`}>
           <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-            <div>
-              <h3 className="text-sm font-extrabold">Task Status Distribution</h3>
-              <p className="text-[11px] text-slate-500">Click a slice or status to filter deliverables</p>
+            <div className="flex items-center gap-2.5">
+              <div
+                style={{
+                  backgroundColor: 'var(--tf-primary-soft, #eef2ff)',
+                  color: 'var(--tf-primary, #4f46e5)'
+                }}
+                className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+              >
+                <Icon name="chart" className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="text-sm font-extrabold">Task Status Distribution</h3>
+                <p className="text-[11px] text-slate-500">Click a slice or status to filter deliverables</p>
+              </div>
             </div>
-            {statusFilter !== 'ALL' && (
+            {statusFilter !== 'ALL' ? (
               <button
                 type="button"
                 onClick={() => setStatusFilter('ALL')}
-                className="text-[11px] font-bold text-indigo-600 hover:underline cursor-pointer"
+                style={{ color: 'var(--tf-primary, #4f46e5)' }}
+                className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-bold hover:underline cursor-pointer"
               >
                 Show All
               </button>
+            ) : (
+              <span className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-500">
+                All Tasks
+              </span>
             )}
           </div>
 
-          <div className="flex-1 py-2 flex flex-col sm:flex-row items-center justify-around gap-5">
-            <div className="relative w-40 h-40 shrink-0 flex items-center justify-center">
-              <svg viewBox="0 0 140 140" className="w-full h-full -rotate-90">
+          <div className="flex-1 py-1 flex flex-col sm:flex-row items-center justify-around gap-5">
+            <div className="relative w-44 h-44 shrink-0 flex items-center justify-center">
+              <svg viewBox="0 0 140 140" className="w-full h-full -rotate-90 drop-shadow-xs">
                 <circle
                   cx="70"
                   cy="70"
                   r={donutRadius}
                   fill="transparent"
                   stroke={darkMode ? '#1e293b' : '#f1f5f9'}
-                  strokeWidth="16"
+                  strokeWidth="17"
                 />
                 {statusSegments.map((seg) => {
                   if (seg.rawPct <= 0) return null;
@@ -3086,7 +3251,7 @@ function DashboardView({
                       r={donutRadius}
                       fill="transparent"
                       stroke={seg.color}
-                      strokeWidth={isHighlighted ? '19' : '16'}
+                      strokeWidth={isHighlighted ? '20' : '17'}
                       strokeDasharray={`${Math.max(0, dashLength - 1.5)} ${donutCircumference}`}
                       strokeDashoffset={dashOffset}
                       onMouseEnter={() => setHoveredSlice(seg.key)}
@@ -3103,13 +3268,13 @@ function DashboardView({
                     ? statusSegments.find((s) => s.key === hoveredSlice)?.count ?? counts.total
                     : counts.total}
                 </span>
-                <span className="text-[10px] font-bold text-slate-400 uppercase mt-1 max-w-[74px] truncate">
+                <span className="text-[10px] font-bold text-slate-400 uppercase mt-1 max-w-[78px] truncate">
                   {safeText(hoveredSlice, 'Total Tasks')}
                 </span>
               </div>
             </div>
 
-            <div className="w-full space-y-2">
+            <div className="w-full space-y-1.5">
               {statusSegments.map((seg) => {
                 const active = statusFilter === seg.key;
                 return (
@@ -3119,9 +3284,17 @@ function DashboardView({
                     onMouseEnter={() => setHoveredSlice(seg.key)}
                     onMouseLeave={() => setHoveredSlice(null)}
                     onClick={() => setStatusFilter((prev) => (prev === seg.key ? 'ALL' : seg.key))}
+                    style={
+                      active
+                        ? {
+                            backgroundColor: 'var(--tf-primary-soft, #eef2ff)',
+                            color: 'var(--tf-primary, #4f46e5)'
+                          }
+                        : undefined
+                    }
                     className={`w-full flex items-center justify-between px-3 py-1.5 rounded-xl text-xs transition cursor-pointer ${
                       active
-                        ? 'bg-indigo-50 text-indigo-900 font-extrabold ring-1 ring-indigo-300'
+                        ? 'font-extrabold ring-1 ring-indigo-300'
                         : darkMode
                         ? 'hover:bg-slate-800 text-slate-300'
                         : 'hover:bg-slate-50 text-slate-700'
@@ -3147,15 +3320,15 @@ function DashboardView({
           <div className="pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-3 gap-2 text-center">
             <div className="px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/70">
               <div className="text-[10px] font-bold text-slate-500">In Pipeline</div>
-              <div className="text-sm font-black text-indigo-600 mt-0.5">
+              <div style={{ color: 'var(--tf-primary, #4f46e5)' }} className="text-sm font-black mt-0.5">
                 {counts.assigned + counts.open + counts.processing}
               </div>
             </div>
-            <div className="px-2.5 py-2 rounded-xl bg-amber-50/70 dark:bg-amber-950/30">
+            <div className="px-2.5 py-2 rounded-xl bg-amber-50/75 dark:bg-amber-950/30">
               <div className="text-[10px] font-bold text-amber-700">Awaiting Close</div>
               <div className="text-sm font-black text-amber-700 mt-0.5">{counts.solution}</div>
             </div>
-            <div className="px-2.5 py-2 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30">
+            <div className="px-2.5 py-2 rounded-xl bg-emerald-50/75 dark:bg-emerald-950/30">
               <div className="text-[10px] font-bold text-emerald-700">Completion</div>
               <div className="text-sm font-black text-emerald-700 mt-0.5">
                 {counts.total > 0 ? Math.round(((counts.closed + counts.solution) / counts.total) * 100) : 0}%
@@ -3166,51 +3339,80 @@ function DashboardView({
 
         <div className={`lg:col-span-7 rounded-2xl p-5 border flex flex-col justify-between ${cardSurface}`}>
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-            <div>
-              <h3 className="text-sm font-extrabold">Project Progress &amp; Deliverable Breakdown</h3>
-              <p className="text-[11px] text-slate-500">Completion index across active client engagements</p>
+            <div className="flex items-center gap-2.5">
+              <div
+                style={{
+                  backgroundColor: 'var(--tf-primary-soft, #eef2ff)',
+                  color: 'var(--tf-primary, #4f46e5)'
+                }}
+                className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+              >
+                <Icon name="folder" className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="text-sm font-extrabold">Project Progress &amp; Deliverable Breakdown</h3>
+                <p className="text-[11px] text-slate-500">Completion index across active client engagements</p>
+              </div>
             </div>
             <div className="flex items-center gap-3 text-[10px] font-bold text-slate-500">
-              <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-emerald-500" /> Closed
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Closed
               </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-amber-500" /> Solution
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Solution
               </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-indigo-500" /> Active
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  style={{ backgroundColor: 'var(--tf-primary, #4f46e5)' }}
+                  className="w-2.5 h-2.5 rounded-full"
+                />{' '}
+                Active
               </span>
             </div>
           </div>
 
-          <div className="space-y-3.5 pt-4">
+          <div className="space-y-3.5 pt-4 flex-1 max-h-[340px] overflow-y-auto pr-1">
             {projectProgressData.map((proj) => {
               const totalSafe = Math.max(1, proj.total);
               const closedPct = (proj.closed / totalSafe) * 100;
               const solPct = (proj.solution / totalSafe) * 100;
               const actPct = (proj.active / totalSafe) * 100;
               return (
-                <div key={proj.id} className="space-y-1.5">
+                <div
+                  key={proj.id}
+                  className="space-y-1.5 p-2 -mx-2 rounded-xl hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition"
+                >
                   <div className="flex items-center justify-between gap-2 text-xs">
                     <div className="truncate">
-                      <span className="font-mono font-extrabold text-indigo-600 mr-1.5">{proj.code}</span>
+                      <span
+                        style={{ color: 'var(--tf-primary, #4f46e5)' }}
+                        className="font-mono font-extrabold mr-2"
+                      >
+                        {proj.code}
+                      </span>
                       <span className="font-bold">{proj.name}</span>
                     </div>
                     <div className="shrink-0 flex items-center gap-2">
                       <span className="text-[11px] text-slate-400 font-semibold">
                         {proj.closed + proj.solution}/{proj.total} done
                       </span>
-                      <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[10px] font-black">
+                      <span className="px-2.5 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-black min-w-[42px] text-center">
                         {proj.completionRate}%
                       </span>
                     </div>
                   </div>
-                  <div className="w-full h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex">
+                  <div className="w-full h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex shadow-inner">
                     {proj.total > 0 && (
                       <>
-                        <div style={{ width: `${closedPct}%` }} className="bg-emerald-500 h-full" />
-                        <div style={{ width: `${solPct}%` }} className="bg-amber-500 h-full" />
-                        <div style={{ width: `${actPct}%` }} className="bg-indigo-500 h-full" />
+                        <div style={{ width: `${closedPct}%` }} className="bg-emerald-500 h-full transition-all duration-300" />
+                        <div style={{ width: `${solPct}%` }} className="bg-amber-500 h-full transition-all duration-300" />
+                        <div
+                          style={{
+                            width: `${actPct}%`,
+                            backgroundColor: 'var(--tf-primary, #4f46e5)'
+                          }}
+                          className="h-full transition-all duration-300"
+                        />
                       </>
                     )}
                   </div>
@@ -3234,7 +3436,11 @@ function DashboardView({
             </div>
             <div className="flex items-center gap-3 text-[10px] font-bold text-slate-500">
               <span className="inline-flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded-xs bg-indigo-500" /> Expected Hrs
+                <span
+                  style={{ backgroundColor: 'var(--tf-primary, #4f46e5)' }}
+                  className="w-2.5 h-2.5 rounded-xs"
+                />{' '}
+                Expected Hrs
               </span>
               <span className="inline-flex items-center gap-1">
                 <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500" /> On-Time Work
@@ -3267,15 +3473,18 @@ function DashboardView({
                       {isHovered && (
                         <div className="absolute -top-12 z-20 px-2.5 py-1.5 rounded-xl bg-slate-900 text-white text-[10px] font-bold shadow-lg whitespace-nowrap pointer-events-none">
                           <div>{bar.fullName}</div>
-                          <div className="text-indigo-300">
+                          <div className="text-sky-300">
                             Exp: {bar.expHours}h • Done: {bar.doneHours}h
                           </div>
                         </div>
                       )}
                       <div className="w-full h-36 flex items-end justify-center gap-1.5">
                         <div
-                          style={{ height: `${expPct}%` }}
-                          className="w-4 sm:w-5 rounded-t-md bg-indigo-500/90 group-hover:bg-indigo-600 transition-all duration-300"
+                          style={{
+                            height: `${expPct}%`,
+                            backgroundColor: 'var(--tf-primary, #4f46e5)'
+                          }}
+                          className="w-4 sm:w-5 rounded-t-md opacity-90 group-hover:opacity-100 transition-all duration-300"
                         />
                         <div
                           style={{ height: `${donePct}%` }}
@@ -3335,20 +3544,20 @@ function DashboardView({
             <button
               type="button"
               onClick={() => onNavigate?.('emergency')}
-              className="p-3 rounded-xl bg-amber-50 border border-amber-200/80 text-left hover:bg-amber-100/70 transition cursor-pointer"
+              className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200/80 dark:border-amber-800/60 text-left hover:bg-amber-100/70 transition cursor-pointer"
             >
-              <div className="text-[10px] font-extrabold uppercase text-amber-700">Pending TL</div>
-              <div className="text-xl font-black text-amber-900 mt-0.5">{counts.emergencyPending}</div>
-              <div className="text-[10px] font-semibold text-amber-700">Emergency Logs</div>
+              <div className="text-[10px] font-extrabold uppercase text-amber-700 dark:text-amber-300">Pending TL</div>
+              <div className="text-xl font-black text-amber-900 dark:text-amber-100 mt-0.5">{counts.emergencyPending}</div>
+              <div className="text-[10px] font-semibold text-amber-700 dark:text-amber-300">Emergency Logs</div>
             </button>
             <button
               type="button"
               onClick={() => onNavigate?.('emergency')}
-              className="p-3 rounded-xl bg-emerald-50 border border-emerald-200/80 text-left hover:bg-emerald-100/70 transition cursor-pointer"
+              className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200/80 dark:border-emerald-800/60 text-left hover:bg-emerald-100/70 transition cursor-pointer"
             >
-              <div className="text-[10px] font-extrabold uppercase text-emerald-700">Approved</div>
-              <div className="text-xl font-black text-emerald-900 mt-0.5">{counts.emergencyApproved}</div>
-              <div className="text-[10px] font-semibold text-emerald-700">Emergency Logs</div>
+              <div className="text-[10px] font-extrabold uppercase text-emerald-700 dark:text-emerald-300">Approved</div>
+              <div className="text-xl font-black text-emerald-900 dark:text-emerald-100 mt-0.5">{counts.emergencyApproved}</div>
+              <div className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">Emergency Logs</div>
             </button>
           </div>
         </div>
@@ -3356,14 +3565,26 @@ function DashboardView({
 
       <div className={`rounded-2xl border overflow-hidden ${cardSurface}`}>
         <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
-          <div className="text-sm font-extrabold">
-            {statusFilter === 'ALL' ? 'Recent Deliverables' : `${statusFilter} Deliverables`} ({filteredTasks.length})
+          <div className="flex items-center gap-2 text-sm font-extrabold">
+            <span
+              style={{
+                backgroundColor: 'var(--tf-primary-soft, #eef2ff)',
+                color: 'var(--tf-primary, #4f46e5)'
+              }}
+              className="w-7 h-7 rounded-lg flex items-center justify-center"
+            >
+              <Icon name="tasks" className="w-3.5 h-3.5" />
+            </span>
+            <span>
+              {statusFilter === 'ALL' ? 'Recent Deliverables' : `${statusFilter} Deliverables`} ({filteredTasks.length})
+            </span>
           </div>
           {statusFilter !== 'ALL' && (
             <button
               type="button"
               onClick={() => setStatusFilter('ALL')}
-              className="text-xs font-bold text-indigo-600 hover:underline cursor-pointer"
+              style={{ color: 'var(--tf-primary, #4f46e5)' }}
+              className="text-xs font-bold hover:underline cursor-pointer"
             >
               Reset Filter
             </button>
@@ -3372,7 +3593,7 @@ function DashboardView({
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-100">
+            <thead className="bg-slate-50 dark:bg-slate-800/70 text-slate-500 uppercase font-bold border-b border-slate-100 dark:border-slate-800">
               <tr>
                 <th className="px-5 py-3">Task ID</th>
                 <th className="px-5 py-3">Deliverable</th>
@@ -3381,12 +3602,14 @@ function DashboardView({
                 <th className="px-5 py-3">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {filteredTasks.slice(0, 6).map((t) => (
-                <tr key={t.id} className="hover:bg-slate-50/70">
-                  <td className="px-5 py-3 font-mono font-bold text-indigo-600">{safeText(t.code)}</td>
+                <tr key={t.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition">
+                  <td style={{ color: 'var(--tf-primary, #4f46e5)' }} className="px-5 py-3 font-mono font-bold">
+                    {safeText(t.code)}
+                  </td>
                   <td className="px-5 py-3 font-bold">{safeText(t.title)}</td>
-                  <td className="px-5 py-3 text-slate-600">{safeText(t.assigneeName)}</td>
+                  <td className="px-5 py-3 text-slate-600 dark:text-slate-300">{safeText(t.assigneeName)}</td>
                   <td className="px-5 py-3 font-semibold">{formatDurationLabel(t.expectedTime)}</td>
                   <td className="px-5 py-3">
                     <StatusBadge status={t.status} />
