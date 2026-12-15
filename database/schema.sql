@@ -1,0 +1,85 @@
+CREATE TABLE IF NOT EXISTS companies (
+  id SERIAL PRIMARY KEY,
+  code VARCHAR(32) UNIQUE NOT NULL,
+  name VARCHAR(160) NOT NULL,
+  domain VARCHAR(120),
+  country VARCHAR(80),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS clients (
+  id SERIAL PRIMARY KEY,
+  code VARCHAR(32) UNIQUE NOT NULL,
+  name VARCHAR(160) NOT NULL,
+  contact_person VARCHAR(120),
+  email VARCHAR(160),
+  phone VARCHAR(32),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS employees (
+  id SERIAL PRIMARY KEY,
+  emp_code VARCHAR(32) UNIQUE NOT NULL,
+  full_name VARCHAR(140) NOT NULL,
+  role_title VARCHAR(100),
+  department VARCHAR(100),
+  email VARCHAR(160),
+  phone VARCHAR(32),
+  active BOOLEAN DEFAULT TRUE
+);
+
+CREATE TABLE IF NOT EXISTS users (
+  id SERIAL PRIMARY KEY,
+  user_id VARCHAR(64) UNIQUE NOT NULL,
+  full_name VARCHAR(140) NOT NULL,
+  password_hash TEXT NOT NULL,
+  role VARCHAR(40) NOT NULL DEFAULT 'USER',
+  phone VARCHAR(32),
+  employee_id INT REFERENCES employees(id) ON DELETE SET NULL,
+  active BOOLEAN DEFAULT TRUE,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS projects (
+  id SERIAL PRIMARY KEY,
+  project_code VARCHAR(32) UNIQUE NOT NULL,
+  title VARCHAR(180) NOT NULL,
+  client_id INT REFERENCES clients(id) ON DELETE SET NULL,
+  team_leader VARCHAR(140),
+  status VARCHAR(32) NOT NULL DEFAULT 'Active',
+  start_date DATE,
+  end_date DATE,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS tasks (
+  id SERIAL PRIMARY KEY,
+  task_code VARCHAR(32) UNIQUE NOT NULL,
+  project_id INT REFERENCES projects(id) ON DELETE CASCADE,
+  title VARCHAR(200) NOT NULL,
+  assignee VARCHAR(140),
+  priority VARCHAR(24) DEFAULT 'Medium',
+  status VARCHAR(40) DEFAULT 'Open',
+  is_emergency BOOLEAN DEFAULT FALSE,
+  sla_expected_minutes INT DEFAULT 120,
+  sla_actual_minutes INT DEFAULT 0,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS activity_logs (
+  id SERIAL PRIMARY KEY,
+  actor VARCHAR(120) NOT NULL,
+  action VARCHAR(120) NOT NULL,
+  module VARCHAR(80) NOT NULL,
+  details TEXT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS notifications (
+  id SERIAL PRIMARY KEY,
+  title VARCHAR(160) NOT NULL,
+  message TEXT NOT NULL,
+  category VARCHAR(40) DEFAULT 'info',
+  is_read BOOLEAN DEFAULT FALSE,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
