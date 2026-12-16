@@ -81,6 +81,7 @@ const STORAGE_KEYS = {
   NOTIFICATIONS: 'tf_notifications_v3',
   ACTIVITY_LOGS: 'tf_activity_logs_v3',
   RESCHEDULE_LOGS: 'tf_reschedule_logs_v3',
+  PASSWORD_CHANGE_LOGS: 'tf_password_change_logs_v3',
   SNAPSHOT: 'tf_master_snapshot_v3'
 };
 
@@ -123,7 +124,7 @@ const DEFAULT_COMPANY = {
   name: 'Techconz Nexora Technologies Pvt Ltd',
   tagline: 'Enterprise Operations & Delivery Suite',
   gstin: '33AABCT4829K1Z5',
-  email: 'ops@techconznexora.in',
+  email: 'yogeshparamasivam2005@gmail.com',
   phone: '+91 422 249 8810',
   address: 'TIDEL Park IT SEZ, Peelamedu, Coimbatore, Tamil Nadu 641014',
   logoDataUrl: ''
@@ -365,6 +366,7 @@ const USER_AUTH_MODULES = [
   { key: 'report_employees', label: 'Employee Productivity Report', group: 'Report Screens', indent: true },
   { key: 'report_managers', label: 'Team Leader Wise Report', group: 'Report Screens', indent: true },
   { key: 'report_manager_level', label: 'Manager Wise Report', group: 'Report Screens', indent: true },
+  { key: 'report_password_changes', label: 'Password Change History Report', group: 'Report Screens', indent: true },
   { key: 'users', label: 'User Management (Main)', group: 'User & Security Screens' },
   { key: 'users_list', label: 'Users List', group: 'User & Security Screens', indent: true },
   { key: 'users_auth', label: 'Authorization Matrix', group: 'User & Security Screens', indent: true }
@@ -465,14 +467,118 @@ function buildRolePermissions(role) {
   return perms;
 }
 
+const SHA256_K = [
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+];
+
+function sha256Hex(input = '') {
+  const bytes = Array.from(new TextEncoder().encode(String(input)));
+  const bitLen = bytes.length * 8;
+  bytes.push(0x80);
+  while ((bytes.length + 8) % 64 !== 0) bytes.push(0);
+  const hi = Math.floor(bitLen / 0x100000000);
+  const lo = bitLen >>> 0;
+  for (let i = 3; i >= 0; i--) bytes.push((hi >>> (i * 8)) & 0xff);
+  for (let i = 3; i >= 0; i--) bytes.push((lo >>> (i * 8)) & 0xff);
+
+  let h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a;
+  let h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
+  const rotr = (n, x) => (x >>> n) | (x << (32 - n));
+  const w = new Array(64);
+
+  for (let i = 0; i < bytes.length; i += 64) {
+    for (let t = 0; t < 16; t++) {
+      const j = i + t * 4;
+      w[t] = ((bytes[j] << 24) | (bytes[j + 1] << 16) | (bytes[j + 2] << 8) | bytes[j + 3]) >>> 0;
+    }
+    for (let t = 16; t < 64; t++) {
+      const s0 = rotr(7, w[t - 15]) ^ rotr(18, w[t - 15]) ^ (w[t - 15] >>> 3);
+      const s1 = rotr(17, w[t - 2]) ^ rotr(19, w[t - 2]) ^ (w[t - 2] >>> 10);
+      w[t] = (w[t - 16] + s0 + w[t - 7] + s1) >>> 0;
+    }
+    let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
+    for (let t = 0; t < 64; t++) {
+      const S1 = rotr(6, e) ^ rotr(11, e) ^ rotr(25, e);
+      const ch = (e & f) ^ (~e & g);
+      const temp1 = (h + S1 + ch + SHA256_K[t] + w[t]) >>> 0;
+      const S0 = rotr(2, a) ^ rotr(13, a) ^ rotr(22, a);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const temp2 = (S0 + maj) >>> 0;
+      h = g; g = f; f = e; e = (d + temp1) >>> 0;
+      d = c; c = b; b = a; a = (temp1 + temp2) >>> 0;
+    }
+    h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
+    h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0; h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
+  }
+  return [h0, h1, h2, h3, h4, h5, h6, h7].map((v) => v.toString(16).padStart(8, '0')).join('');
+}
+
+function generateSaltHex() {
+  if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+    const arr = new Uint8Array(8);
+    window.crypto.getRandomValues(arr);
+    return Array.from(arr, (b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  return Math.floor(Math.random() * 0xffffffff).toString(16).padStart(8, '0');
+}
+
+function createPasswordDigest(plainPassword = '') {
+  const salt = generateSaltHex();
+  return `sha256$${salt}$${sha256Hex(`${salt}:${String(plainPassword)}`)}`;
+}
+
+function verifyUserPassword(userObj, candidatePassword = '') {
+  if (!userObj) return false;
+  const candidate = String(candidatePassword ?? '');
+  if (typeof userObj.passwordHash === 'string' && userObj.passwordHash.startsWith('sha256$')) {
+    const parts = userObj.passwordHash.split('$');
+    if (parts.length !== 3) return false;
+    return sha256Hex(`${parts[1]}:${candidate}`) === parts[2];
+  }
+  if (typeof userObj.password === 'string' && userObj.password.length > 0) {
+    return userObj.password === candidate;
+  }
+  return false;
+}
+
+function migrateUserWithoutPlaintext(u) {
+  if (!u || typeof u !== 'object') return u;
+  const { password, ...rest } = u;
+  const resolvedHash =
+    typeof rest.passwordHash === 'string' && rest.passwordHash.startsWith('sha256$')
+      ? rest.passwordHash
+      : createPasswordDigest(typeof password === 'string' && password ? password : '123');
+  return {
+    ...rest,
+    passwordHash: resolvedHash,
+    hasActivePassword: rest.status !== 'Inactive' && Boolean(resolvedHash)
+  };
+}
+
+function stripUserAuthSecrets(u) {
+  if (!u || typeof u !== 'object') return u;
+  const { password, passwordHash, ...safeUser } = u;
+  return {
+    ...safeUser,
+    hasActivePassword: safeUser.status !== 'Inactive' && Boolean(passwordHash || password || safeUser.hasActivePassword)
+  };
+}
+
 const DEFAULT_USERS = [
   {
     id: 'USR-101',
     username: 'admin',
-    password: '123',
     fullName: 'System Administrator',
     role: 'Admin',
     phone: '9842210000',
+    email: 'yogeshparamasivam2005@gmail.com',
     employeeId: '',
     status: 'Active',
     permissions: buildRolePermissions('Admin')
@@ -480,7 +586,6 @@ const DEFAULT_USERS = [
   {
     id: 'USR-111',
     username: 'rajeshwari',
-    password: '123',
     fullName: 'Rajeshwari Menon',
     role: 'Manager',
     employeeId: 'EMP-100',
@@ -490,7 +595,6 @@ const DEFAULT_USERS = [
   {
     id: 'USR-112',
     username: 'vikram',
-    password: '123',
     fullName: 'Vikramaditya Rao',
     role: 'Manager',
     employeeId: 'EMP-110',
@@ -500,7 +604,6 @@ const DEFAULT_USERS = [
   {
     id: 'USR-102',
     username: 'karthik',
-    password: '123',
     fullName: 'Karthik Subramanian',
     role: 'Team Leader',
     employeeId: 'EMP-101',
@@ -510,7 +613,6 @@ const DEFAULT_USERS = [
   {
     id: 'USR-103',
     username: 'navin',
-    password: '123',
     fullName: 'Navin Kumar',
     role: 'Employee',
     employeeId: 'EMP-102',
@@ -520,7 +622,6 @@ const DEFAULT_USERS = [
   {
     id: 'USR-104',
     username: 'divya',
-    password: '123',
     fullName: 'Divya Krishnan',
     role: 'Employee',
     employeeId: 'EMP-103',
@@ -530,7 +631,6 @@ const DEFAULT_USERS = [
   {
     id: 'USR-105',
     username: 'priya',
-    password: '123',
     fullName: 'Priya Dharshini',
     role: 'Employee',
     employeeId: 'EMP-105',
@@ -540,7 +640,6 @@ const DEFAULT_USERS = [
   {
     id: 'USR-106',
     username: 'aravind',
-    password: '123',
     fullName: 'Aravindhan R',
     role: 'Employee',
     employeeId: 'EMP-106',
@@ -550,7 +649,6 @@ const DEFAULT_USERS = [
   {
     id: 'USR-107',
     username: 'arun',
-    password: '123',
     fullName: 'Arun Prakash',
     role: 'Team Leader',
     employeeId: 'EMP-104',
@@ -560,7 +658,6 @@ const DEFAULT_USERS = [
   {
     id: 'USR-108',
     username: 'suresh',
-    password: '123',
     fullName: 'Suresh Babu',
     role: 'Team Leader',
     employeeId: 'EMP-107',
@@ -570,7 +667,6 @@ const DEFAULT_USERS = [
   {
     id: 'USR-109',
     username: 'deepak',
-    password: '123',
     fullName: 'Deepak Raj',
     role: 'Employee',
     employeeId: 'EMP-108',
@@ -580,14 +676,13 @@ const DEFAULT_USERS = [
   {
     id: 'USR-110',
     username: 'keerthana',
-    password: '123',
     fullName: 'Keerthana S',
     role: 'Employee',
     employeeId: 'EMP-109',
     status: 'Active',
     permissions: buildRolePermissions('Employee')
   }
-];
+].map((u) => migrateUserWithoutPlaintext(u));
 
 const DEFAULT_PROJECTS = [
   {
@@ -2205,119 +2300,225 @@ function LoginScreen({ company, users, employees = [], onLogin, onResetPassword 
   const [error, setError] = useState('');
   const [infoBanner, setInfoBanner] = useState('');
 
-  // Forgot Password OTP Flow
+  // Forgot Password Email OTP Flow
   const [forgotOpen, setForgotOpen] = useState(false);
-  const [fpStep, setFpStep] = useState(1); // 1: User ID + Phone, 2: Enter OTP, 3: New + Confirm Password
+  const [fpStep, setFpStep] = useState(1); // 1: Fixed User ID + Registered Email, 2: Enter Email OTP, 3: New + Confirm Password
   const [fpUserId, setFpUserId] = useState('');
-  const [fpPhone, setFpPhone] = useState('');
+  const [fpSenderEmail, setFpSenderEmail] = useState('');
+  const [fpRegisteredEmail, setFpRegisteredEmail] = useState('');
   const [fpOtpInput, setFpOtpInput] = useState('');
-  const [fpGeneratedOtp, setFpGeneratedOtp] = useState('');
+  const [fpResetToken, setFpResetToken] = useState('');
+  const [fpMaskedEmail, setFpMaskedEmail] = useState('');
+  const [fpExpiresAt, setFpExpiresAt] = useState(0);
+  const [fpResendAvailableAt, setFpResendAvailableAt] = useState(0);
+  const [fpNow, setFpNow] = useState(() => Date.now());
   const [fpNewPass, setFpNewPass] = useState('');
   const [fpConfirmPass, setFpConfirmPass] = useState('');
   const [fpError, setFpError] = useState('');
   const [fpSuccess, setFpSuccess] = useState('');
   const [fpSending, setFpSending] = useState(false);
+  const [fpVerifying, setFpVerifying] = useState(false);
 
-  const normalizeDigits = (val = '') => String(val).replace(/\D/g, '');
+  useEffect(() => {
+    if (!forgotOpen || fpStep !== 2) return undefined;
+    setFpNow(Date.now());
+    const timer = window.setInterval(() => {
+      setFpNow(Date.now());
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [forgotOpen, fpStep]);
 
-  const resolveUserRegisteredPhone = (userObj) => {
-    if (!userObj) return '';
-    if (safeText(userObj.phone).trim()) return safeText(userObj.phone).trim();
-    const linkedEmp = (Array.isArray(employees) ? employees : []).find(
-      (e) => e.id === userObj.employeeId
-    );
-    return safeText(linkedEmp?.phone).trim();
+  const fpExpirySecondsLeft = fpExpiresAt > 0 ? Math.max(0, Math.ceil((fpExpiresAt - fpNow) / 1000)) : 0;
+  const fpResendSecondsLeft =
+    fpResendAvailableAt > 0 ? Math.max(0, Math.ceil((fpResendAvailableAt - fpNow) / 1000)) : 0;
+  const formatOtpCountdown = (totalSeconds) => {
+    const mins = Math.floor(totalSeconds / 60);
+    const secs = totalSeconds % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
 
+  const maskEmailDisplay = (emailVal = '') => {
+    const clean = safeText(emailVal).trim();
+    const atIdx = clean.indexOf('@');
+    if (atIdx <= 1) return clean;
+    const local = clean.slice(0, atIdx);
+    const domain = clean.slice(atIdx);
+    return `${local[0]}${'*'.repeat(Math.max(2, local.length - 2))}${local.slice(-1)}${domain}`;
+  };
+
+  const findForgotUser = (idValue = '') => {
+    const clean = safeText(idValue).trim().toLowerCase();
+    if (!clean) return null;
+    return (
+      (Array.isArray(users) ? users : []).find(
+        (u) =>
+          safeText(u.username).trim().toLowerCase() === clean ||
+          safeText(u.id).trim().toLowerCase() === clean ||
+          safeText(u.fullName).trim().toLowerCase() === clean
+      ) || null
+    );
+  };
+
+  const findLinkedEmployee = (userObj) => {
+    if (!userObj) return null;
+    const list = Array.isArray(employees) ? employees : [];
+    return (
+      list.find(
+        (e) =>
+          Boolean(userObj.employeeId) &&
+          (e.id === userObj.employeeId || e.code === userObj.employeeId)
+      ) ||
+      list.find(
+        (e) =>
+          Boolean(userObj.fullName) &&
+          safeText(e.name).trim().toLowerCase() === safeText(userObj.fullName).trim().toLowerCase()
+      ) ||
+      null
+    );
+  };
+
+  const resolveUserRegisteredEmail = (userObj) => {
+    if (!userObj) return '';
+    if (safeText(userObj.email).trim()) return safeText(userObj.email).trim();
+    return safeText(findLinkedEmployee(userObj)?.email).trim();
+  };
+
+  const resolveCompanySenderEmail = () => safeText(company?.email).trim();
+
   const openForgotModal = () => {
-    setFpUserId(username.trim());
-    setFpPhone('');
+    const trimmedLoginId = username.trim();
+    if (!trimmedLoginId) {
+      setError('Please enter your User ID first before clicking Forgot Password.');
+      return;
+    }
+    setError('');
+    const matched = findForgotUser(trimmedLoginId);
+    const resolvedId = matched ? safeText(matched.username) : trimmedLoginId;
+    const fetchedEmail = matched ? resolveUserRegisteredEmail(matched) : '';
+    const companyEmail = resolveCompanySenderEmail();
+    const validCompanyEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(companyEmail) ? companyEmail : '';
+    setFpUserId(resolvedId);
+    setFpSenderEmail(validCompanyEmail || companyEmail);
+    setFpRegisteredEmail(fetchedEmail);
     setFpOtpInput('');
-    setFpGeneratedOtp('');
+    setFpResetToken('');
+    setFpMaskedEmail(fetchedEmail ? maskEmailDisplay(fetchedEmail) : '');
+    setFpExpiresAt(0);
+    setFpResendAvailableAt(0);
     setFpNewPass('');
     setFpConfirmPass('');
-    setFpError('');
+    setFpError(
+      !matched
+        ? 'User ID not found in User Management.'
+        : matched.status === 'Inactive'
+        ? 'This user account is Inactive. Please contact your Administrator.'
+        : !validCompanyEmail
+        ? 'No valid Official Email address is configured in Company Setup.'
+        : !fetchedEmail
+        ? 'No email address is registered for this User ID in User Management.'
+        : ''
+    );
     setFpSuccess('');
     setFpStep(1);
     setForgotOpen(true);
   };
 
-  const handleSendOtp = async (e) => {
-    e.preventDefault();
+  const dispatchEmailOtpRequest = async () => {
     setFpError('');
     setFpSuccess('');
 
     const cleanId = fpUserId.trim();
-    const cleanPhoneDigits = normalizeDigits(fpPhone);
-    if (!cleanId || cleanPhoneDigits.length < 7) {
-      setFpError('Please enter both User ID and Phone Number.');
-      return;
-    }
-
-    const matchedUser = (Array.isArray(users) ? users : []).find(
-      (u) => safeText(u.username).toLowerCase() === cleanId.toLowerCase()
-    );
+    const matchedUser = findForgotUser(cleanId);
     if (!matchedUser) {
       setFpError('User ID not found in User Management.');
       return;
     }
-
-    const regPhoneDigits = normalizeDigits(resolveUserRegisteredPhone(matchedUser));
-    if (!regPhoneDigits) {
-      setFpError('No phone number is registered for this user in User Management.');
+    if (matchedUser.status === 'Inactive') {
+      setFpError('This user account is Inactive. Please contact your Administrator.');
       return;
     }
 
-    if (
-      cleanPhoneDigits !== regPhoneDigits &&
-      cleanPhoneDigits.slice(-10) !== regPhoneDigits.slice(-10)
-    ) {
-      setFpError('Entered phone number does not match the number registered in User Management.');
+    const companyEmail = resolveCompanySenderEmail();
+    if (!companyEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(companyEmail)) {
+      setFpSenderEmail(companyEmail);
+      setFpError('No valid Official Email address is configured in Company Setup.');
       return;
     }
 
+    const regEmail = resolveUserRegisteredEmail(matchedUser);
+    if (!regEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(regEmail)) {
+      setFpError('No valid email address is registered for this User ID in User Management.');
+      return;
+    }
+
+    setFpSenderEmail(companyEmail);
+    setFpRegisteredEmail(regEmail);
     setFpSending(true);
-    const localOtp = String(Math.floor(100000 + Math.random() * 900000));
     try {
-      const res = await fetch('/api/auth/send-otp', {
+      const res = await fetch('/api/auth/send-email-otp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           userId: matchedUser.username,
-          phone: fpPhone.trim(),
-          registeredPhone: regPhoneDigits
+          registeredEmail: regEmail,
+          senderEmail: companyEmail,
+          companyName: safeText(company?.name).trim()
         })
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
-        setFpGeneratedOtp(localOtp);
+        const now = Date.now();
+        setFpOtpInput('');
+        setFpResetToken('');
+        setFpSenderEmail(data.senderEmail || companyEmail);
+        setFpMaskedEmail(data.maskedEmail || data.maskedTarget || maskEmailDisplay(regEmail));
+        setFpExpiresAt(Number(data.expiresAt) || now + (Number(data.expiresInSeconds) || 300) * 1000);
+        setFpResendAvailableAt(now + (Number(data.resendAfterSeconds) || 30) * 1000);
+        setFpNow(now);
         setFpStep(2);
-        setFpSuccess(`OTP sent via SMS to ${fpPhone.trim()}.`);
-      } else if (res.status === 400) {
-        setFpError(data.message || 'Phone number validation failed.');
+        setFpSuccess(
+          data.message || `OTP sent from ${companyEmail} to registered email ${maskEmailDisplay(regEmail)}.`
+        );
       } else {
-        setFpGeneratedOtp(localOtp);
-        setFpStep(2);
-        setFpSuccess(`OTP dispatched to ${fpPhone.trim()}.`);
+        if (res.status === 429 && data.retryAfterSeconds) {
+          setFpResendAvailableAt(Date.now() + Number(data.retryAfterSeconds) * 1000);
+        }
+        setFpError(
+          data.message || 'Failed to send Email OTP. Please check server email configuration and try again.'
+        );
       }
     } catch {
-      setFpGeneratedOtp(localOtp);
-      setFpStep(2);
-      setFpSuccess(`OTP dispatched to ${fpPhone.trim()}.`);
+      setFpError('Unable to reach the Email OTP service right now. Please ensure the server is running.');
     } finally {
       setFpSending(false);
     }
   };
 
+  const handleSendOtp = async (e) => {
+    e.preventDefault();
+    await dispatchEmailOtpRequest();
+  };
+
+  const handleResendOtp = async () => {
+    if (fpSending || fpResendSecondsLeft > 0) return;
+    await dispatchEmailOtpRequest();
+  };
+
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
     setFpError('');
+    setFpSuccess('');
     const entered = fpOtpInput.trim();
-    if (entered.length !== 6) {
-      setFpError('Please enter the 6-digit OTP sent to your phone.');
+    if (!/^\d{6}$/.test(entered)) {
+      setFpError('Please enter the 6-digit OTP sent to your registered email.');
+      return;
+    }
+    if (fpExpiresAt > 0 && Date.now() > fpExpiresAt) {
+      setFpError('OTP has expired. Please click Resend OTP to receive a new code.');
       return;
     }
 
+    setFpVerifying(true);
     try {
       const res = await fetch('/api/auth/verify-otp', {
         method: 'POST',
@@ -2325,60 +2526,80 @@ function LoginScreen({ company, users, employees = [], onLogin, onResetPassword 
         body: JSON.stringify({ userId: fpUserId.trim(), otp: entered })
       });
       const data = await res.json().catch(() => ({}));
-      if (res.ok && data.success) {
+      if (res.ok && data.success && data.resetToken) {
+        setFpResetToken(data.resetToken);
         setFpStep(3);
-        setFpSuccess('OTP verified! Enter your new password.');
-        return;
-      }
-      if (entered === fpGeneratedOtp) {
-        setFpStep(3);
-        setFpSuccess('OTP verified! Enter your new password.');
-        return;
-      }
-      setFpError(data.message || 'Invalid OTP. Please check your SMS and try again.');
-    } catch {
-      if (entered === fpGeneratedOtp) {
-        setFpStep(3);
-        setFpSuccess('OTP verified! Enter your new password.');
+        setFpSuccess(data.message || 'OTP verified! Enter your new password.');
       } else {
-        setFpError('Invalid OTP. Please check your SMS and try again.');
+        setFpError(data.message || 'Invalid or expired OTP. Please check your email and try again.');
       }
+    } catch {
+      setFpError('Unable to verify OTP with server. Please try again.');
+    } finally {
+      setFpVerifying(false);
     }
   };
 
-  const handleCompleteReset = (e) => {
+  const handleCompleteReset = async (e) => {
     e.preventDefault();
     setFpError('');
-    if (fpNewPass.length < 3) {
-      setFpError('New password must be at least 3 characters.');
+    if (!fpResetToken) {
+      setFpError('Please verify your OTP before setting a new password.');
+      setFpStep(2);
+      return;
+    }
+    if (fpNewPass.trim().length < 4) {
+      setFpError('New password must be at least 4 characters.');
       return;
     }
     if (fpNewPass !== fpConfirmPass) {
       setFpError('New Password and Confirm Password do not match.');
       return;
     }
-    onResetPassword?.(fpUserId.trim(), fpNewPass);
-    setForgotOpen(false);
-    setUsername(fpUserId.trim());
-    setPassword('');
-    setInfoBanner('Password reset successfully! Please log in with your new password.');
+
+    setFpVerifying(true);
+    try {
+      const res = await fetch('/api/auth/complete-reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: fpUserId.trim(), resetToken: fpResetToken })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        setFpError(data.message || 'Verification session expired. Please verify OTP again.');
+        return;
+      }
+
+      onResetPassword?.(fpUserId.trim(), fpNewPass);
+      setForgotOpen(false);
+      setUsername(fpUserId.trim());
+      setPassword('');
+      setInfoBanner('Password reset successfully! Please log in with your new password.');
+    } catch {
+      setFpError('Unable to complete password reset right now. Please try again.');
+    } finally {
+      setFpVerifying(false);
+    }
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    setInfoBanner('');
+    const cleanInput = username.trim().toLowerCase();
     const matched = (Array.isArray(users) ? users : []).find(
       (u) =>
-        (safeText(u.username).toLowerCase() === username.trim().toLowerCase() ||
-          safeText(u.fullName).toLowerCase() === username.trim().toLowerCase()) &&
-        safeText(u.password) === password &&
+        (safeText(u.username).trim().toLowerCase() === cleanInput ||
+          safeText(u.id).trim().toLowerCase() === cleanInput ||
+          safeText(u.fullName).trim().toLowerCase() === cleanInput) &&
+        verifyUserPassword(u, password) &&
         u.status !== 'Inactive'
     );
     if (!matched) {
-      setError('Invalid credentials. Default User ID is admin and Password is 123.');
+      setError('Incorrect Password');
       return;
     }
     setError('');
-    onLogin(matched);
+    onLogin(stripUserAuthSecrets(matched));
   };
 
   return (
@@ -2509,7 +2730,10 @@ function LoginScreen({ company, users, employees = [], onLogin, onResetPassword 
             </div>
 
             {error && (
-              <div className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-400/40 text-xs font-semibold text-rose-200">
+              <div
+                role="alert"
+                className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-400/40 text-xs font-semibold text-rose-200"
+              >
                 {error}
               </div>
             )}
@@ -2628,9 +2852,9 @@ function LoginScreen({ company, users, employees = [], onLogin, onResetPassword 
           >
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div>
-                <h3 className="text-base font-black text-slate-900">Reset Password via SMS OTP</h3>
+                <h3 className="text-base font-black text-slate-900">Reset Password via Email OTP</h3>
                 <p className="text-[11px] text-slate-500">
-                  Step {fpStep} of 3 • Verified against User Management phone number
+                  Step {fpStep} of 3 • Verified against User Management registered email
                 </p>
               </div>
               <button
@@ -2657,27 +2881,69 @@ function LoginScreen({ company, users, employees = [], onLogin, onResetPassword 
             {fpStep === 1 && (
               <form onSubmit={handleSendOtp} className="space-y-3.5">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">User ID *</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-bold text-slate-700">User ID *</label>
+                    <span className="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-[10px] font-bold text-slate-600">
+                      Fixed
+                    </span>
+                  </div>
                   <input
                     type="text"
                     required
+                    readOnly
+                    aria-label="Fixed User ID"
                     value={fpUserId}
-                    onChange={(e) => setFpUserId(e.target.value)}
-                    placeholder="Enter your User ID"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-100 text-slate-700 text-xs font-bold cursor-not-allowed focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Registered Phone Number *
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-bold text-slate-700">
+                      Sender Email *
+                    </label>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-emerald-700">
+                      From Company Setup
+                    </span>
+                  </div>
                   <input
-                    type="tel"
-                    required
-                    value={fpPhone}
-                    onChange={(e) => setFpPhone(e.target.value)}
-                    placeholder="Enter phone number registered in User Management"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold"
+                    type="text"
+                    readOnly
+                    aria-label="Sender Email"
+                    value={
+                      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fpSenderEmail)
+                        ? fpSenderEmail
+                        : 'No official email configured in Company Setup'
+                    }
+                    className={`w-full px-3.5 py-2.5 rounded-xl border text-xs font-semibold cursor-not-allowed focus:outline-none ${
+                      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fpSenderEmail)
+                        ? 'border-slate-200 bg-slate-100 text-slate-700'
+                        : 'border-rose-200 bg-rose-50 text-rose-700'
+                    }`}
+                  />
+                </div>
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-bold text-slate-700">
+                      Registered Email Address *
+                    </label>
+                    <span className="px-2 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-[10px] font-bold text-indigo-700">
+                      From User Management
+                    </span>
+                  </div>
+                  <input
+                    type="text"
+                    readOnly
+                    aria-label="Registered Email Address"
+                    value={
+                      fpRegisteredEmail
+                        ? maskEmailDisplay(fpRegisteredEmail)
+                        : 'No registered email found in User Management'
+                    }
+                    className={`w-full px-3.5 py-2.5 rounded-xl border text-xs font-semibold cursor-not-allowed focus:outline-none ${
+                      fpRegisteredEmail
+                        ? 'border-slate-200 bg-slate-100 text-slate-700'
+                        : 'border-rose-200 bg-rose-50 text-rose-700'
+                    }`}
                   />
                 </div>
                 <div className="flex justify-end gap-2 pt-2">
@@ -2690,10 +2956,14 @@ function LoginScreen({ company, users, employees = [], onLogin, onResetPassword 
                   </button>
                   <button
                     type="submit"
-                    disabled={fpSending}
-                    className="px-5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-extrabold cursor-pointer disabled:opacity-50"
+                    disabled={
+                      fpSending ||
+                      !fpRegisteredEmail ||
+                      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fpSenderEmail)
+                    }
+                    className="px-5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-extrabold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    {fpSending ? 'Sending OTP...' : 'Generate & Send OTP'}
+                    {fpSending ? 'Sending OTP...' : 'Generate OTP'}
                   </button>
                 </div>
               </form>
@@ -2701,12 +2971,41 @@ function LoginScreen({ company, users, employees = [], onLogin, onResetPassword 
 
             {fpStep === 2 && (
               <form onSubmit={handleVerifyOtp} className="space-y-3.5">
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600">
-                  SMS sent to <strong>{fpPhone}</strong> for User ID <strong>{fpUserId}</strong>.
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600 space-y-1.5">
+                  <div>
+                    OTP sent from <strong>{fpSenderEmail || 'Company Setup email'}</strong> to{' '}
+                    <strong>{fpMaskedEmail || maskEmailDisplay(fpRegisteredEmail)}</strong> for User ID{' '}
+                    <strong>{fpUserId}</strong>.
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold border ${
+                        fpExpirySecondsLeft > 0
+                          ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                          : 'bg-rose-50 text-rose-700 border-rose-200'
+                      }`}
+                    >
+                      {fpExpirySecondsLeft > 0
+                        ? `Expires in ${formatOtpCountdown(fpExpirySecondsLeft)}`
+                        : 'OTP Expired — please resend'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleResendOtp}
+                      disabled={fpSending || fpResendSecondsLeft > 0}
+                      className="text-[11px] font-extrabold text-violet-700 hover:underline disabled:text-slate-400 disabled:no-underline cursor-pointer disabled:cursor-not-allowed"
+                    >
+                      {fpSending
+                        ? 'Resending...'
+                        : fpResendSecondsLeft > 0
+                        ? `Resend OTP (${fpResendSecondsLeft}s)`
+                        : 'Resend OTP'}
+                    </button>
+                  </div>
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Enter 6-Digit SMS OTP *
+                    Enter 6-Digit Email OTP *
                   </label>
                   <input
                     type="text"
@@ -2715,7 +3014,7 @@ function LoginScreen({ company, users, employees = [], onLogin, onResetPassword 
                     value={fpOtpInput}
                     onChange={(e) => setFpOtpInput(e.target.value.replace(/\D/g, ''))}
                     placeholder="Enter 6-digit OTP"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-mono font-bold tracking-widest text-center"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 text-sm font-mono font-bold tracking-widest text-center"
                   />
                 </div>
                 <div className="flex items-center justify-between pt-2">
@@ -2723,18 +3022,21 @@ function LoginScreen({ company, users, employees = [], onLogin, onResetPassword 
                     type="button"
                     onClick={() => {
                       setFpStep(1);
+                      setFpOtpInput('');
+                      setFpResetToken('');
                       setFpError('');
                       setFpSuccess('');
                     }}
                     className="text-xs font-bold text-slate-500 hover:underline cursor-pointer"
                   >
-                    ← Change Phone
+                    ← Back
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-extrabold cursor-pointer"
+                    disabled={fpVerifying || fpExpirySecondsLeft === 0}
+                    className="px-5 py-2 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-extrabold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    Verify OTP
+                    {fpVerifying ? 'Verifying...' : 'Verify OTP'}
                   </button>
                 </div>
               </form>
@@ -2750,7 +3052,7 @@ function LoginScreen({ company, users, employees = [], onLogin, onResetPassword 
                     value={fpNewPass}
                     onChange={(e) => setFpNewPass(e.target.value)}
                     placeholder="Enter new password"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 text-xs"
                   />
                 </div>
                 <div>
@@ -2763,7 +3065,7 @@ function LoginScreen({ company, users, employees = [], onLogin, onResetPassword 
                     value={fpConfirmPass}
                     onChange={(e) => setFpConfirmPass(e.target.value)}
                     placeholder="Confirm new password"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-slate-900 text-xs"
                   />
                 </div>
                 <div className="flex justify-end gap-2 pt-2">
@@ -2776,9 +3078,10 @@ function LoginScreen({ company, users, employees = [], onLogin, onResetPassword 
                   </button>
                   <button
                     type="submit"
-                    className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer"
+                    disabled={fpVerifying}
+                    className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer disabled:opacity-50"
                   >
-                    Update Password
+                    {fpVerifying ? 'Updating...' : 'Update Password'}
                   </button>
                 </div>
               </form>
@@ -4130,6 +4433,9 @@ function CompanySetupView({
                   !isEditingCompany ? 'bg-slate-50 text-slate-700 cursor-not-allowed' : ''
                 }`}
               />
+              <p className="mt-1 text-[10.5px] text-slate-500">
+                Used dynamically as the sender address for Forgot Password OTP emails.
+              </p>
             </div>
           </div>
 
@@ -6987,7 +7293,10 @@ function ReportsView({
   emergencyTasks = [],
   employees = [],
   departments = [],
-  rescheduleLogs = []
+  rescheduleLogs = [],
+  passwordChangeLogs = [],
+  users = [],
+  onAdminResetPassword
 }) {
   const safeClients = Array.isArray(clients) ? clients : [];
   const safeProjects = Array.isArray(projects) ? projects : [];
@@ -6996,6 +7305,8 @@ function ReportsView({
   const safeEmployees = Array.isArray(employees) ? employees : [];
   const safeDepartments = Array.isArray(departments) ? departments : [];
   const safeRescheduleLogs = Array.isArray(rescheduleLogs) ? rescheduleLogs : [];
+  const safePasswordChangeLogs = Array.isArray(passwordChangeLogs) ? passwordChangeLogs : [];
+  const safeUsers = Array.isArray(users) ? users : [];
 
   const isAdmin = currentUser?.role === 'Admin';
   const isManager = currentUser?.role === 'Manager';
@@ -7007,12 +7318,67 @@ function ReportsView({
   const [filters, setFilters] = useState(INITIAL_REPORT_FILTERS);
   const [historyPopupTask, setHistoryPopupTask] = useState(null);
   const [empReschPopup, setEmpReschPopup] = useState(null);
+  const [adminResetTarget, setAdminResetTarget] = useState(null);
+  const [adminResetNewPass, setAdminResetNewPass] = useState('');
+  const [adminResetConfirmPass, setAdminResetConfirmPass] = useState('');
+  const [adminResetShowPass, setAdminResetShowPass] = useState(false);
+  const [adminResetError, setAdminResetError] = useState('');
+  const [adminResetSuccess, setAdminResetSuccess] = useState('');
+  const [adminResetBusy, setAdminResetBusy] = useState(false);
+
+  const openAdminResetModal = (rec) => {
+    if (!isAdmin || typeof onAdminResetPassword !== 'function') return;
+    setAdminResetTarget(rec);
+    setAdminResetNewPass('');
+    setAdminResetConfirmPass('');
+    setAdminResetShowPass(false);
+    setAdminResetError('');
+    setAdminResetSuccess('');
+    setAdminResetBusy(false);
+  };
+
+  const handleSubmitAdminPasswordReset = async (e) => {
+    e.preventDefault();
+    if (!isAdmin || !adminResetTarget || typeof onAdminResetPassword !== 'function') return;
+    setAdminResetError('');
+    setAdminResetSuccess('');
+    if (adminResetNewPass.trim().length < 4) {
+      setAdminResetError('New password must be at least 4 characters.');
+      return;
+    }
+    if (adminResetNewPass !== adminResetConfirmPass) {
+      setAdminResetError('New Password and Confirm Password do not match.');
+      return;
+    }
+    setAdminResetBusy(true);
+    try {
+      const result = await onAdminResetPassword(adminResetTarget, adminResetNewPass);
+      if (result && result.success === false) {
+        setAdminResetError(result.message || 'Unable to reset password.');
+        return;
+      }
+      setAdminResetSuccess(
+        `Password securely reset for ${safeText(adminResetTarget.employeeName)} (${safeText(adminResetTarget.userId)}).`
+      );
+      setAdminResetNewPass('');
+      setAdminResetConfirmPass('');
+      window.setTimeout(() => {
+        setAdminResetTarget(null);
+        setAdminResetSuccess('');
+      }, 1100);
+    } finally {
+      setAdminResetBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (activeReport === 'managers' && !isAdmin && !isManager) {
       setActiveReport('hub');
     }
     if (activeReport === 'manager_level' && !canViewManagerReport) {
+      setActiveReport('hub');
+    }
+    if (activeReport === 'password_changes' && !isAdmin) {
       setActiveReport('hub');
     }
   }, [activeReport, isAdmin, isManager, canViewManagerReport]);
@@ -7029,6 +7395,7 @@ function ReportsView({
   const switchReport = (key) => {
     if (key === 'managers' && !isAdmin && !isManager) return;
     if (key === 'manager_level' && !canViewManagerReport) return;
+    if (key === 'password_changes' && !isAdmin) return;
     setActiveReport(key);
     setFiltersOpen(false);
     resetFilters();
@@ -7128,6 +7495,19 @@ function ReportsView({
     () => Array.from(new Set(safeEmployees.map((e) => safeText(e.name)).filter(Boolean))).sort(),
     [safeEmployees]
   );
+
+  const passwordEmployeeOptions = useMemo(() => {
+    const set = new Set(employeeNameOptions);
+    safeUsers.forEach((u) => u?.fullName && set.add(safeText(u.fullName)));
+    safePasswordChangeLogs.forEach((l) => l?.employeeName && set.add(safeText(l.employeeName)));
+    return Array.from(set).sort();
+  }, [employeeNameOptions, safeUsers, safePasswordChangeLogs]);
+
+  const passwordDepartmentOptions = useMemo(() => {
+    const set = new Set(departmentOptions);
+    safePasswordChangeLogs.forEach((l) => l?.department && set.add(safeText(l.department)));
+    return Array.from(set).sort();
+  }, [departmentOptions, safePasswordChangeLogs]);
 
   const tlEmployeeList = useMemo(
     () =>
@@ -7439,6 +7819,78 @@ function ReportsView({
       return true;
     });
   }, [safeEmergency, safeProjects, safeEmployees, filters]);
+
+  // 6b. Filtered Password Change History Report (Admin Only, newest first)
+  const latestPasswordMetaByUser = useMemo(() => {
+    const map = new Map();
+    [...safePasswordChangeLogs]
+      .sort((a, b) => (Number(b.timestampMs) || 0) - (Number(a.timestampMs) || 0))
+      .forEach((rec) => {
+        const key = safeText(rec.userId || rec.accountId).trim().toLowerCase();
+        if (key && !map.has(key)) {
+          map.set(key, rec);
+        }
+      });
+    return map;
+  }, [safePasswordChangeLogs]);
+
+  const enrichedPasswordChangeLogs = useMemo(() => {
+    if (!isAdmin) return [];
+    return [...safePasswordChangeLogs]
+      .sort((a, b) => (Number(b.timestampMs) || 0) - (Number(a.timestampMs) || 0))
+      .map((rec) => {
+        const matchedUser = safeUsers.find(
+          (u) =>
+            (rec.accountId && u.id === rec.accountId) ||
+            safeText(u.username).trim().toLowerCase() === safeText(rec.userId).trim().toLowerCase()
+        );
+        const currentPasswordStatus = matchedUser
+          ? matchedUser.status !== 'Inactive' && Boolean(matchedUser.hasActivePassword)
+            ? 'Active'
+            : 'Inactive'
+          : 'Inactive';
+        const latestRec = latestPasswordMetaByUser.get(safeText(rec.userId || rec.accountId).trim().toLowerCase());
+        const lastChangedDate =
+          safeText(latestRec?.date) || safeText(matchedUser?.lastPasswordChangedDate) || safeText(rec.date);
+        const lastChangedTime =
+          safeText(latestRec?.time) || safeText(matchedUser?.lastPasswordChangedTime) || safeText(rec.time);
+        const lastChangedDisplay = lastChangedDate
+          ? `${lastChangedDate}${lastChangedTime ? ` • ${lastChangedTime}` : ''}`
+          : '—';
+        return {
+          ...rec,
+          currentPasswordStatus,
+          lastChangedDate,
+          lastChangedTime,
+          lastChangedDisplay
+        };
+      });
+  }, [isAdmin, safePasswordChangeLogs, safeUsers, latestPasswordMetaByUser]);
+
+  const filteredPasswordChangeLogs = useMemo(() => {
+    if (!isAdmin) return [];
+    const q = filters.search.trim().toLowerCase();
+    return enrichedPasswordChangeLogs.filter((rec) => {
+      if (!isDateInRange(rec.date, filters.fromDate, filters.toDate)) return false;
+      if (filters.employee !== 'ALL' && safeText(rec.employeeName) !== filters.employee) return false;
+      if (filters.department !== 'ALL' && safeText(rec.department) !== filters.department) return false;
+      if (
+        q &&
+        !safeText(rec.employeeName).toLowerCase().includes(q) &&
+        !safeText(rec.userId).toLowerCase().includes(q) &&
+        !safeText(rec.department).toLowerCase().includes(q) &&
+        !safeText(rec.actionType).toLowerCase().includes(q) &&
+        !safeText(rec.currentPasswordStatus).toLowerCase().includes(q) &&
+        !safeText(rec.lastChangedDisplay).toLowerCase().includes(q) &&
+        !safeText(rec.status).toLowerCase().includes(q) &&
+        !safeText(rec.date).toLowerCase().includes(q) &&
+        !safeText(rec.time).toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [isAdmin, enrichedPasswordChangeLogs, filters]);
 
   // 7. Filtered Employee Productivity Report
   const filteredEmployeeMetrics = useMemo(() => {
@@ -7935,6 +8387,32 @@ function ReportsView({
         rows
       };
     }
+    if (activeReport === 'password_changes' && isAdmin) {
+      return {
+        baseName: 'Password_Change_History_Report',
+        title: 'Password Change History Report',
+        headers: [
+          'Employee Name',
+          'User ID',
+          'Department',
+          'Date of Password Change',
+          'Time of Password Change',
+          'Last Changed Date & Time',
+          'Current Password',
+          'Status'
+        ],
+        rows: filteredPasswordChangeLogs.map((rec) => [
+          safeText(rec.employeeName, '—'),
+          safeText(rec.userId, '—'),
+          safeText(rec.department, '—'),
+          safeText(rec.date, '—'),
+          safeText(rec.time, '—'),
+          safeText(rec.lastChangedDisplay, '—'),
+          rec.currentPasswordStatus === 'Active' ? '••••••••' : '—',
+          safeText(rec.currentPasswordStatus, 'Inactive')
+        ])
+      };
+    }
     return null;
   };
 
@@ -8031,6 +8509,16 @@ function ReportsView({
         count: `${scopedMgrs.length} Manager${scopedMgrs.length === 1 ? '' : 's'}`
       });
     }
+
+    if (isAdmin) {
+      cards.push({
+        key: 'password_changes',
+        title: 'Password Change History Report',
+        desc: 'Admin-only audit history of password changes & OTP resets with employee, department, date & time',
+        count: `${safePasswordChangeLogs.length} Event${safePasswordChangeLogs.length === 1 ? '' : 's'}`,
+        highlight: true
+      });
+    }
     return cards;
   }, [
     isAdmin,
@@ -8044,7 +8532,8 @@ function ReportsView({
     safeEmployees.length,
     tlEmployeeList.length,
     managerEmployeeList,
-    allRescheduleRecords.length
+    allRescheduleRecords.length,
+    safePasswordChangeLogs.length
   ]);
 
   return (
@@ -8072,6 +8561,7 @@ function ReportsView({
               {activeReport === 'employees' && 'Employee Productivity Report'}
               {activeReport === 'managers' && 'Team Leader Wise Project & Team Report'}
               {activeReport === 'manager_level' && 'Manager Level Report (Team Leaders, Projects & Team Members)'}
+              {activeReport === 'password_changes' && 'Password Change History Report'}
             </h2>
             <p className="text-xs text-slate-500">
               {activeReport === 'hub'
@@ -9904,6 +10394,208 @@ function ReportsView({
         </div>
       )}
 
+      {activeReport === 'password_changes' && isAdmin && (
+        <div className="space-y-4">
+          <ReportFilterBar
+            filters={draftFilters}
+            isOpen={filtersOpen}
+            onToggleOpen={() => setFiltersOpen((o) => !o)}
+            onSearchChange={handleSearchChange}
+            onChange={handleFilterChange}
+            onDatePresetChange={handleDatePresetChange}
+            onApply={applyFilters}
+            onReset={resetFilters}
+            activeCount={activeFilterCount}
+            hasPendingChanges={hasPendingFilterChanges}
+            hasAnyValue={hasDraftValues}
+            resultLabel={`Showing ${filteredPasswordChangeLogs.length} of ${safePasswordChangeLogs.length} Events`}
+            searchPlaceholder="Search Employee Name, User ID, Department, Status..."
+            showDateRange
+            showEmployee
+            employeeOptions={passwordEmployeeOptions}
+            showDepartment
+            departmentOptions={passwordDepartmentOptions}
+          />
+
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-x-auto">
+            <table className="w-full text-left text-[11.5px]">
+              <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-100">
+                <tr>
+                  <th className="px-4 py-3">Employee Name</th>
+                  <th className="px-4 py-3">User ID</th>
+                  <th className="px-4 py-3">Department</th>
+                  <th className="px-4 py-3">Date of Password Change</th>
+                  <th className="px-4 py-3">Time of Password Change</th>
+                  <th className="px-4 py-3">Last Changed Date &amp; Time</th>
+                  <th className="px-4 py-3">Current Password</th>
+                  <th className="px-4 py-3">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredPasswordChangeLogs.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="px-5 py-8 text-center text-slate-400">
+                      {safePasswordChangeLogs.length === 0
+                        ? 'No password changes or resets have been recorded yet.'
+                        : 'No password change history records match the selected filters.'}
+                    </td>
+                  </tr>
+                ) : (
+                  filteredPasswordChangeLogs.map((rec) => (
+                    <tr key={rec.id} className="hover:bg-slate-50/70">
+                      <td className="px-4 py-3 font-bold text-slate-900 whitespace-nowrap">
+                        {safeText(rec.employeeName, '—')}
+                      </td>
+                      <td className="px-4 py-3 font-mono font-bold text-indigo-600 whitespace-nowrap">
+                        {safeText(rec.userId, '—')}
+                      </td>
+                      <td className="px-4 py-3 text-slate-700 whitespace-nowrap">
+                        {safeText(rec.department, '—')}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-slate-700 whitespace-nowrap">
+                        {safeText(rec.date, '—')}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-slate-700 whitespace-nowrap">
+                        {safeText(rec.time, '—')}
+                      </td>
+                      <td className="px-4 py-3 font-mono text-slate-700 whitespace-nowrap">
+                        {safeText(rec.lastChangedDisplay, '—')}
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-slate-600 tracking-widest">
+                            {rec.currentPasswordStatus === 'Active' ? '••••••••' : '—'}
+                          </span>
+                          {isAdmin && typeof onAdminResetPassword === 'function' && (
+                            <button
+                              type="button"
+                              onClick={() => openAdminResetModal(rec)}
+                              title="Passwords are securely hashed and cannot be viewed in plain text. Click to reset as Admin."
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[10.5px] font-bold cursor-pointer transition"
+                            >
+                              <Icon name="shield" className="w-3 h-3" />
+                              Reset Password
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold border ${
+                            rec.currentPasswordStatus === 'Active'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-rose-50 text-rose-700 border-rose-200'
+                          }`}
+                        >
+                          {safeText(rec.currentPasswordStatus, 'Inactive')}
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {adminResetTarget && isAdmin && (
+        <div
+          onClick={() => setAdminResetTarget(null)}
+          className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900">Admin Password Reset</h3>
+                <p className="text-[11px] text-slate-500">
+                  User: <strong>{safeText(adminResetTarget.employeeName)}</strong> ({safeText(adminResetTarget.userId)})
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAdminResetTarget(null)}
+                aria-label="Close Admin Password Reset"
+                className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"
+              >
+                <Icon name="x" className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11.5px] text-amber-900 leading-relaxed">
+              <strong>Security Protection:</strong> Existing passwords are stored as one-way salted SHA-256 hashes and cannot be viewed or decrypted. You can securely assign a new password below.
+            </div>
+
+            {adminResetError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">
+                {adminResetError}
+              </div>
+            )}
+            {adminResetSuccess && (
+              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-700">
+                {adminResetSuccess}
+              </div>
+            )}
+
+            <form onSubmit={handleSubmitAdminPasswordReset} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">New Password *</label>
+                <div className="relative">
+                  <input
+                    type={adminResetShowPass ? 'text' : 'password'}
+                    required
+                    value={adminResetNewPass}
+                    onChange={(e) => setAdminResetNewPass(e.target.value)}
+                    placeholder="Enter new password (min 4 chars)"
+                    className="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-slate-200 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setAdminResetShowPass((s) => !s)}
+                    aria-label={adminResetShowPass ? 'Hide password' : 'Show password'}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 cursor-pointer"
+                  >
+                    <Icon name={adminResetShowPass ? 'eyeOff' : 'eye'} className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Confirm New Password *</label>
+                <input
+                  type={adminResetShowPass ? 'text' : 'password'}
+                  required
+                  value={adminResetConfirmPass}
+                  onChange={(e) => setAdminResetConfirmPass(e.target.value)}
+                  placeholder="Re-enter new password"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setAdminResetTarget(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={adminResetBusy}
+                  className="px-5 py-2 rounded-xl tf-brand-btn text-white text-xs font-extrabold cursor-pointer shadow-xs disabled:opacity-50"
+                >
+                  {adminResetBusy ? 'Resetting...' : 'Reset Password'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {drillPopup && (
         <div
           onClick={() => setDrillPopup(null)}
@@ -9982,6 +10674,7 @@ function UserManagementView({ users = [], employees = [], onCreateUser, onUpdate
   const [fullName, setFullName] = useState('');
   const [role, setRole] = useState('Employee');
   const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [employeeId, setEmployeeId] = useState('');
   const [status, setStatus] = useState('Active');
   const [formPermissions, setFormPermissions] = useState(() => buildRolePermissions('Employee'));
@@ -10009,6 +10702,7 @@ function UserManagementView({ users = [], employees = [], onCreateUser, onUpdate
         !safeText(u.username).toLowerCase().includes(q) &&
         !safeText(u.fullName).toLowerCase().includes(q) &&
         !safeText(u.phone).toLowerCase().includes(q) &&
+        !safeText(u.email).toLowerCase().includes(q) &&
         !safeText(u.role).toLowerCase().includes(q)
       ) {
         return false;
@@ -10020,10 +10714,11 @@ function UserManagementView({ users = [], employees = [], onCreateUser, onUpdate
   const openAddUser = () => {
     setEditingUser(null);
     setUsername('');
-    setPassword('123');
+    setPassword('');
     setFullName('');
     setRole('Employee');
     setPhone(safeText(safeEmployees[1]?.phone));
+    setEmail(safeText(safeEmployees[1]?.email));
     setEmployeeId(safeEmployees[1]?.id || '');
     setStatus('Active');
     setShowPassword(false);
@@ -10034,11 +10729,12 @@ function UserManagementView({ users = [], employees = [], onCreateUser, onUpdate
   const openEditUser = (u) => {
     setEditingUser(u);
     setUsername(safeText(u.username));
-    setPassword(safeText(u.password, '123'));
+    setPassword('');
     setFullName(safeText(u.fullName));
     const linked = safeEmployees.find((emp) => emp.id === u.employeeId);
     setRole(safeText(u.role, 'Employee'));
     setPhone(safeText(u.phone || linked?.phone));
+    setEmail(safeText(u.email || linked?.email));
     setEmployeeId(safeText(u.employeeId));
     setStatus(safeText(u.status, 'Active'));
     setShowPassword(false);
@@ -10075,18 +10771,23 @@ function UserManagementView({ users = [], employees = [], onCreateUser, onUpdate
   const handleSubmitUser = (e) => {
     e.preventDefault();
     if (!username.trim() || !fullName.trim()) return;
+    if (!editingUser && !password.trim()) return;
     const linked = safeEmployees.find((emp) => emp.id === employeeId);
     const resolvedPhone = phone.trim() || safeText(linked?.phone);
+    const resolvedEmail = email.trim() || safeText(linked?.email);
     const payload = {
       username: username.trim(),
-      password: password || '123',
       fullName: fullName.trim(),
       role,
       phone: resolvedPhone,
+      email: resolvedEmail,
       employeeId: role === 'Admin' ? '' : employeeId,
       status,
       permissions: formPermissions
     };
+    if (password.trim()) {
+      payload.newPassword = password;
+    }
     if (editingUser) onUpdateUser?.(editingUser.id, payload);
     else onCreateUser?.(payload);
     setModalOpen(false);
@@ -10187,6 +10888,7 @@ function UserManagementView({ users = [], employees = [], onCreateUser, onUpdate
                   <th className="px-4 py-3">Username</th>
                   <th className="px-4 py-3">Full Name</th>
                   <th className="px-4 py-3">Phone Number</th>
+                  <th className="px-4 py-3">Registered Email</th>
                   <th className="px-4 py-3">Role</th>
                   <th className="px-4 py-3">Linked Employee</th>
                   <th className="px-4 py-3">Status</th>
@@ -10204,6 +10906,9 @@ function UserManagementView({ users = [], employees = [], onCreateUser, onUpdate
                       <td className="px-4 py-3 font-bold text-slate-900">{safeText(u.fullName)}</td>
                       <td className="px-4 py-3 font-mono text-slate-700">
                         {safeText(u.phone || linkedEmp?.phone, '—')}
+                      </td>
+                      <td className="px-4 py-3 text-slate-700">
+                        {safeText(u.email || linkedEmp?.email, '—')}
                       </td>
                       <td className="px-4 py-3">
                         <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10.5px] font-bold">
@@ -10301,16 +11006,27 @@ function UserManagementView({ users = [], employees = [], onCreateUser, onUpdate
               <tbody className="divide-y divide-slate-100">
                 {USER_AUTH_MODULES.map((mod) => {
                   const rowPerms = matrixPerms[mod.key] || {};
+                  const isAdminOnlyModule = mod.key === 'report_password_changes' && matrixRole !== 'Admin';
                   return (
                     <tr key={mod.key} className="hover:bg-slate-50/70">
-                      <td className="px-4 py-2.5 font-bold text-slate-900">{safeText(mod.label)}</td>
+                      <td className="px-4 py-2.5 font-bold text-slate-900">
+                        <span>{safeText(mod.label)}</span>
+                        {mod.key === 'report_password_changes' && (
+                          <span className="ml-2 px-1.5 py-0.5 rounded-md bg-violet-50 border border-violet-200 text-[9.5px] font-extrabold text-violet-700">
+                            Admin Only
+                          </span>
+                        )}
+                      </td>
                       {USER_AUTH_ACTIONS.map((act) => (
                         <td key={act} className="px-3.5 py-2.5 text-center">
                           <input
                             type="checkbox"
-                            checked={!!rowPerms[act]}
-                            onChange={() => toggleMatrixPerm(mod.key, act)}
-                            className="w-4 h-4 rounded text-indigo-600 cursor-pointer"
+                            disabled={isAdminOnlyModule}
+                            checked={isAdminOnlyModule ? false : !!rowPerms[act]}
+                            onChange={() => !isAdminOnlyModule && toggleMatrixPerm(mod.key, act)}
+                            className={`w-4 h-4 rounded text-indigo-600 ${
+                              isAdminOnlyModule ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
+                            }`}
                           />
                         </td>
                       ))}
@@ -10364,13 +11080,16 @@ function UserManagementView({ users = [], employees = [], onCreateUser, onUpdate
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Password *</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    {editingUser ? 'New Password (Optional)' : 'Password *'}
+                  </label>
                   <div className="relative">
                     <input
                       type={showPassword ? 'text' : 'password'}
-                      required
+                      required={!editingUser}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
+                      placeholder={editingUser ? 'Leave blank to keep current password' : 'Enter password'}
                       className="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-slate-200 text-xs"
                     />
                     <button
@@ -10400,13 +11119,23 @@ function UserManagementView({ users = [], employees = [], onCreateUser, onUpdate
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Phone Number (For SMS OTP)</label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Phone Number (User Management)</label>
                   <input
                     type="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="e.g., 9842210011"
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Registered Email (Optional)</label>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="e.g., user@company.com"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs"
                   />
                 </div>
                 <div>
@@ -10418,6 +11147,7 @@ function UserManagementView({ users = [], employees = [], onCreateUser, onUpdate
                       setEmployeeId(nextEmpId);
                       const empObj = safeEmployees.find((item) => item.id === nextEmpId);
                       if (empObj?.phone && !phone.trim()) setPhone(empObj.phone);
+                      if (empObj?.email && !email.trim()) setEmail(empObj.email);
                     }}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs bg-white"
                   >
@@ -11383,6 +12113,9 @@ function NotificationsScreenView({
             <option value="task_assigned">Task Assigned</option>
             <option value="task_solution">Solution Provided</option>
             <option value="emergency_approval">Emergency Approval</option>
+            {currentUser?.role === 'Admin' && (
+              <option value="password_change">Password Changes</option>
+            )}
           </select>
         </div>
       </div>
@@ -11465,11 +12198,19 @@ function NotificationsScreenView({
                         ? 'bg-rose-50 text-rose-600'
                         : n.type === 'task_solution'
                         ? 'bg-amber-50 text-amber-700'
+                        : n.type === 'password_change'
+                        ? 'bg-violet-50 text-violet-700'
                         : 'bg-indigo-50 text-indigo-600'
                     }`}
                   >
                     <Icon
-                      name={n.type === 'emergency_approval' ? 'alert' : 'bell'}
+                      name={
+                        n.type === 'emergency_approval'
+                          ? 'alert'
+                          : n.type === 'password_change'
+                          ? 'shield'
+                          : 'bell'
+                      }
                       className="w-4 h-4"
                     />
                   </div>
@@ -11488,6 +12229,17 @@ function NotificationsScreenView({
                       {n.refId && (
                         <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-mono text-[10px] font-bold">
                           {safeText(n.refId)}
+                        </span>
+                      )}
+                      {n.type === 'password_change' && n.actionType && (
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${
+                            n.actionType === 'Password Reset'
+                              ? 'bg-violet-50 text-violet-700 border-violet-200'
+                              : 'bg-sky-50 text-sky-700 border-sky-200'
+                          }`}
+                        >
+                          {safeText(n.actionType)}
                         </span>
                       )}
                       <span className="text-[11px] text-slate-400">• {safeText(n.time)}</span>
@@ -11710,17 +12462,23 @@ function ActivityLogView({ currentUser, activityLogs = [], onClearLogs }) {
 export default function App() {
   const [company, setCompany] = useState(() => {
     const loaded = loadPersistentState(STORAGE_KEYS.COMPANY, DEFAULT_COMPANY);
+    const oldPlaceholderEmails = new Set(['ops@techconznexora.in', 'thangam262005@gmail.com']);
+    const cleanEmail = safeText(loaded?.email).trim();
+    const migratedCompany =
+      !cleanEmail || oldPlaceholderEmails.has(cleanEmail.toLowerCase())
+        ? { ...loaded, email: DEFAULT_COMPANY.email }
+        : loaded;
     try {
       if (!window.localStorage.getItem('tf_nexora_brand_v2')) {
         window.localStorage.setItem('tf_nexora_brand_v2', '1');
-        if (loaded?.logoDataUrl) {
-          return { ...loaded, logoDataUrl: '' };
+        if (migratedCompany?.logoDataUrl) {
+          return { ...migratedCompany, logoDataUrl: '' };
         }
       }
     } catch {
       // Ignore storage restrictions
     }
-    return loaded;
+    return migratedCompany;
   });
   const [departments, setDepartments] = useState(() =>
     loadPersistentState(STORAGE_KEYS.DEPARTMENTS, DEFAULT_DEPARTMENTS)
@@ -11741,7 +12499,23 @@ export default function App() {
       e?.approvalStatus === 'Rejected' ? { ...e, approvalStatus: 'Rescheduled' } : e
     )
   );
-  const [users, setUsers] = useState(() => loadPersistentState(STORAGE_KEYS.USERS, DEFAULT_USERS));
+  const [users, setUsers] = useState(() => {
+    const loaded = loadPersistentState(STORAGE_KEYS.USERS, DEFAULT_USERS);
+    return (Array.isArray(loaded) ? loaded : DEFAULT_USERS).map((u) => {
+      const migrated = migrateUserWithoutPlaintext(u);
+      return migrated?.id === 'USR-101' &&
+        (!safeText(migrated.email).trim() ||
+          safeText(migrated.email).trim().toLowerCase() === 'ops@techconznexora.in' ||
+          safeText(migrated.email).trim().toLowerCase() === 'thangam262005@gmail.com')
+        ? { ...migrated, email: 'yogeshparamasivam2005@gmail.com' }
+        : migrated;
+    });
+  });
+
+  const safeUsersDirectory = useMemo(
+    () => (Array.isArray(users) ? users : []).map((u) => stripUserAuthSecrets(u)),
+    [users]
+  );
   const [serials, setSerials] = useState(() => loadPersistentState(STORAGE_KEYS.SERIALS, DEFAULT_SERIALS));
   const [notifications, setNotifications] = useState(() =>
     loadPersistentState(STORAGE_KEYS.NOTIFICATIONS, DEFAULT_NOTIFICATIONS).map((n) => ({
@@ -11757,6 +12531,9 @@ export default function App() {
   const [rescheduleLogs, setRescheduleLogs] = useState(() =>
     loadPersistentState(STORAGE_KEYS.RESCHEDULE_LOGS, [])
   );
+  const [passwordChangeLogs, setPasswordChangeLogs] = useState(() =>
+    loadPersistentState(STORAGE_KEYS.PASSWORD_CHANGE_LOGS, [])
+  );
 
   const [currentUser, setCurrentUser] = useState(null);
   const [activeTab, setActiveTab] = useState('dashboard');
@@ -11767,6 +12544,12 @@ export default function App() {
   const [selectedNotifNonce, setSelectedNotifNonce] = useState(0);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [changePassOpen, setChangePassOpen] = useState(false);
+  const [cpCurrent, setCpCurrent] = useState('');
+  const [cpNew, setCpNew] = useState('');
+  const [cpConfirm, setCpConfirm] = useState('');
+  const [cpError, setCpError] = useState('');
+  const [cpSuccess, setCpSuccess] = useState('');
   const [aiChatOpen, setAiChatOpen] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const initialPrefs = useMemo(() => {
@@ -11895,6 +12678,10 @@ export default function App() {
   useEffect(() => savePersistentState(STORAGE_KEYS.NOTIFICATIONS, notifications), [notifications]);
   useEffect(() => savePersistentState(STORAGE_KEYS.ACTIVITY_LOGS, activityLogs), [activityLogs]);
   useEffect(() => savePersistentState(STORAGE_KEYS.RESCHEDULE_LOGS, rescheduleLogs), [rescheduleLogs]);
+  useEffect(
+    () => savePersistentState(STORAGE_KEYS.PASSWORD_CHANGE_LOGS, passwordChangeLogs),
+    [passwordChangeLogs]
+  );
 
   const safeNotifications = Array.isArray(notifications) ? notifications : [];
 
@@ -11914,8 +12701,11 @@ export default function App() {
   const myNotifications = useMemo(() => {
     if (!currentUser || !notificationsEnabled) return [];
     if (currentUser.role === 'Admin') return safeNotifications;
+    const nonAdminNotifications = safeNotifications.filter(
+      (n) => !n.adminOnly && n.targetRole !== 'Admin' && n.type !== 'password_change'
+    );
     if (currentUser.role === 'Manager') {
-      return safeNotifications.filter(
+      return nonAdminNotifications.filter(
         (n) =>
           (n.targetRole === 'Manager' &&
             (!n.targetEmployeeId || n.targetEmployeeId === currentUser.employeeId)) ||
@@ -11928,13 +12718,13 @@ export default function App() {
       );
     }
     if (currentUser.role === 'Team Leader') {
-      return safeNotifications.filter(
+      return nonAdminNotifications.filter(
         (n) =>
           n.targetRole === 'Team Leader' &&
           (!n.targetEmployeeId || n.targetEmployeeId === currentUser.employeeId)
       );
     }
-    return safeNotifications.filter(
+    return nonAdminNotifications.filter(
       (n) => n.targetRole === 'Employee' && n.targetEmployeeId === currentUser.employeeId
     );
   }, [safeNotifications, currentUser, notificationsEnabled, subordinateIds]);
@@ -11970,6 +12760,161 @@ export default function App() {
     ]);
   };
 
+  const recordPasswordChangeAudit = ({ targetUser, actionType = 'Password Changed' }) => {
+    if (!targetUser) return;
+    const now = new Date();
+    const timestampMs = now.getTime();
+    const dateStr = now.toLocaleDateString('en-CA');
+    const timeStr = now.toLocaleTimeString('en-IN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: true
+    });
+    const empList = Array.isArray(employees) ? employees : [];
+    const linkedEmp =
+      empList.find(
+        (e) =>
+          (targetUser.employeeId && (e.id === targetUser.employeeId || e.code === targetUser.employeeId)) ||
+          (targetUser.fullName &&
+            safeText(e.name).trim().toLowerCase() === safeText(targetUser.fullName).trim().toLowerCase())
+      ) || null;
+    const employeeName = safeText(linkedEmp?.name || targetUser.fullName || targetUser.username, 'User');
+    const userId = safeText(targetUser.username || targetUser.id);
+    const department =
+      safeText(linkedEmp?.department) || (targetUser.role === 'Admin' ? 'Administration' : 'General');
+    const normalizedAction = actionType === 'Password Reset' ? 'Password Reset' : 'Password Changed';
+
+    const auditEntry = {
+      id: `PWD-${timestampMs}-${Math.floor(Math.random() * 1000)}`,
+      employeeName,
+      userId,
+      accountId: safeText(targetUser.id),
+      department,
+      date: dateStr,
+      time: timeStr,
+      timestampMs,
+      actionType: normalizedAction,
+      currentPasswordStatus: targetUser.status !== 'Inactive' ? 'Active' : 'Inactive',
+      status: 'Success'
+    };
+
+    setPasswordChangeLogs((prev) => [auditEntry, ...(Array.isArray(prev) ? prev : [])]);
+    if (targetUser.id || userId) {
+      setUsers((prev) =>
+        (Array.isArray(prev) ? prev : []).map((u) =>
+          (targetUser.id && u.id === targetUser.id) ||
+          safeText(u.username).trim().toLowerCase() === userId.toLowerCase()
+            ? {
+                ...u,
+                hasActivePassword: u.status !== 'Inactive' && Boolean(u.passwordHash),
+                lastPasswordChangedDate: dateStr,
+                lastPasswordChangedTime: timeStr,
+                lastPasswordChangedAt: timestampMs
+              }
+            : u
+        )
+      );
+    }
+    setNotifications((prev) => [
+      {
+        id: `NTF-PWD-${timestampMs}-${Math.floor(Math.random() * 1000)}`,
+        type: 'password_change',
+        refId: userId,
+        targetRole: 'Admin',
+        adminOnly: true,
+        targetEmployeeId: '',
+        targetManagerId: '',
+        employeeName,
+        userId,
+        department,
+        actionType: normalizedAction,
+        eventDate: dateStr,
+        eventTime: timeStr,
+        title: `${normalizedAction}: ${employeeName} (${userId})`,
+        message: `${employeeName} (User ID: ${userId}${department ? `, ${department}` : ''}) completed ${normalizedAction} on ${dateStr} at ${timeStr}.`,
+        time: `${dateStr} • ${timeStr}`,
+        read: false,
+        resolved: true
+      },
+      ...(Array.isArray(prev) ? prev : [])
+    ]);
+    recordActivity(
+      'Users',
+      normalizedAction,
+      userId,
+      `${normalizedAction} completed for ${employeeName} (${userId}) on ${dateStr} at ${timeStr}.`
+    );
+
+    // Record sanitized audit log on backend as well (never transmits passwords, hashes, or OTPs)
+    fetch('/api/auth/password-audit', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-user-role': safeText(currentUser?.role || targetUser?.role, 'User')
+      },
+      body: JSON.stringify({
+        userId,
+        employeeName,
+        department,
+        actionType: normalizedAction,
+        status: 'Success',
+        currentPasswordStatus: targetUser.status !== 'Inactive' ? 'Active' : 'Inactive',
+        date: dateStr,
+        time: timeStr,
+        timestampMs
+      })
+    }).catch(() => {});
+  };
+
+  const handleSelfPasswordChange = (e) => {
+    e.preventDefault();
+    setCpError('');
+    setCpSuccess('');
+    if (!currentUser) return;
+
+    const latestUser =
+      (Array.isArray(users) ? users : []).find((u) => u.id === currentUser.id) || currentUser;
+
+    if (!verifyUserPassword(latestUser, cpCurrent)) {
+      setCpError('Current password is incorrect.');
+      return;
+    }
+    if (cpNew.trim().length < 4) {
+      setCpError('New password must be at least 4 characters.');
+      return;
+    }
+    if (cpNew === cpCurrent) {
+      setCpError('New password must be different from your current password.');
+      return;
+    }
+    if (cpNew !== cpConfirm) {
+      setCpError('New password and Confirm password do not match.');
+      return;
+    }
+
+    const nextDigest = createPasswordDigest(cpNew);
+    setUsers((prev) =>
+      (Array.isArray(prev) ? prev : []).map((u) =>
+        u.id === latestUser.id
+          ? migrateUserWithoutPlaintext({ ...u, passwordHash: nextDigest, hasActivePassword: u.status !== 'Inactive' })
+          : u
+      )
+    );
+    setCurrentUser((prev) =>
+      prev && prev.id === latestUser.id ? stripUserAuthSecrets({ ...prev, hasActivePassword: true }) : prev
+    );
+    recordPasswordChangeAudit({ targetUser: latestUser, actionType: 'Password Changed' });
+    setCpCurrent('');
+    setCpNew('');
+    setCpConfirm('');
+    setCpSuccess('Password updated successfully!');
+    window.setTimeout(() => {
+      setChangePassOpen(false);
+      setCpSuccess('');
+    }, 1100);
+  };
+
   if (!currentUser) {
     return (
       <LoginScreen
@@ -11977,14 +12922,28 @@ export default function App() {
         users={users}
         employees={employees}
         onResetPassword={(targetUserId, newPassword) => {
+          const matchedTarget = (Array.isArray(users) ? users : []).find(
+            (u) =>
+              safeText(u.username).toLowerCase() === safeText(targetUserId).toLowerCase() ||
+              safeText(u.id).toLowerCase() === safeText(targetUserId).toLowerCase()
+          );
+          const nextDigest = createPasswordDigest(newPassword);
           setUsers((prev) =>
             (Array.isArray(prev) ? prev : []).map((u) =>
-              safeText(u.username).toLowerCase() === safeText(targetUserId).toLowerCase()
-                ? { ...u, password: newPassword }
+              safeText(u.username).toLowerCase() === safeText(targetUserId).toLowerCase() ||
+              safeText(u.id).toLowerCase() === safeText(targetUserId).toLowerCase()
+                ? migrateUserWithoutPlaintext({
+                    ...u,
+                    passwordHash: nextDigest,
+                    hasActivePassword: u.status !== 'Inactive'
+                  })
                 : u
             )
           );
-          recordActivity('Users', 'Password Reset', targetUserId, `Reset password via SMS OTP for ${targetUserId}.`);
+          recordPasswordChangeAudit({
+            targetUser: matchedTarget || { username: targetUserId, fullName: targetUserId, role: 'User' },
+            actionType: 'Password Reset'
+          });
         }}
         onLogin={(u) => {
           setCurrentUser(u);
@@ -12342,11 +13301,12 @@ export default function App() {
         projects,
         tasks,
         emergencyTasks,
-        users,
+        users: safeUsersDirectory,
         serials,
         notifications,
         activityLogs,
         rescheduleLogs,
+        passwordChangeLogs,
         settings: {
           darkMode,
           lang,
@@ -12390,11 +13350,24 @@ export default function App() {
         if (Array.isArray(parsed.projects) && parsed.projects.length > 0) setProjects(parsed.projects);
         if (Array.isArray(parsed.tasks) && parsed.tasks.length > 0) setTasks(parsed.tasks);
         if (Array.isArray(parsed.emergencyTasks)) setEmergencyTasks(parsed.emergencyTasks);
-        if (Array.isArray(parsed.users) && parsed.users.length > 0) setUsers(parsed.users);
+        if (Array.isArray(parsed.users) && parsed.users.length > 0) {
+          setUsers((prev) =>
+            parsed.users.map((u) => {
+              const existingMatch = (Array.isArray(prev) ? prev : []).find(
+                (p) => p.id === u.id || safeText(p.username).toLowerCase() === safeText(u.username).toLowerCase()
+              );
+              return migrateUserWithoutPlaintext({
+                ...(existingMatch?.passwordHash ? { passwordHash: existingMatch.passwordHash } : {}),
+                ...u
+              });
+            })
+          );
+        }
         if (parsed.serials && typeof parsed.serials === 'object') setSerials(parsed.serials);
         if (Array.isArray(parsed.notifications)) setNotifications(parsed.notifications);
         if (Array.isArray(parsed.activityLogs)) setActivityLogs(parsed.activityLogs);
         if (Array.isArray(parsed.rescheduleLogs)) setRescheduleLogs(parsed.rescheduleLogs);
+        if (Array.isArray(parsed.passwordChangeLogs)) setPasswordChangeLogs(parsed.passwordChangeLogs);
         if (parsed.settings && typeof parsed.settings === 'object') {
           if (typeof parsed.settings.darkMode === 'boolean') setDarkMode(parsed.settings.darkMode);
           if (parsed.settings.lang === 'EN' || parsed.settings.lang === 'TA') setLang(parsed.settings.lang);
@@ -12545,6 +13518,22 @@ export default function App() {
                 {safeText(currentUser?.role)}
               </div>
             </div>
+            <button
+              type="button"
+              onClick={() => {
+                setSidebarOpen(false);
+                setCpCurrent('');
+                setCpNew('');
+                setCpConfirm('');
+                setCpError('');
+                setCpSuccess('');
+                setChangePassOpen(true);
+              }}
+              className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50/80 hover:bg-indigo-100 text-indigo-700 text-[11.5px] font-bold border border-indigo-200/80 cursor-pointer transition"
+            >
+              <Icon name="shield" className="w-3.5 h-3.5" />
+              Change Password
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -13067,21 +14056,117 @@ export default function App() {
                 employees={employees}
                 departments={departments}
                 rescheduleLogs={rescheduleLogs}
+                passwordChangeLogs={passwordChangeLogs}
+                users={safeUsersDirectory}
+                onAdminResetPassword={
+                  currentUser?.role === 'Admin'
+                    ? async (targetRec, newPass) => {
+                        if (currentUser?.role !== 'Admin') {
+                          return { success: false, message: 'Only Admin users can reset passwords.' };
+                        }
+                        const targetKey = safeText(targetRec?.accountId || targetRec?.userId).trim().toLowerCase();
+                        const matchedTarget = (Array.isArray(users) ? users : []).find(
+                          (u) =>
+                            u.id.toLowerCase() === targetKey ||
+                            safeText(u.username).trim().toLowerCase() === safeText(targetRec?.userId).trim().toLowerCase()
+                        );
+                        if (!matchedTarget) {
+                          return { success: false, message: 'User account not found in User Management.' };
+                        }
+                        const res = await fetch('/api/auth/admin-password-reset', {
+                          method: 'POST',
+                          headers: {
+                            'Content-Type': 'application/json',
+                            'x-user-role': currentUser.role
+                          },
+                          body: JSON.stringify({
+                            targetUserId: matchedTarget.username || matchedTarget.id,
+                            employeeName: targetRec?.employeeName || matchedTarget.fullName,
+                            department: targetRec?.department || ''
+                          })
+                        }).catch(() => null);
+                        if (res && !res.ok) {
+                          const errPayload = await res.json().catch(() => ({}));
+                          return { success: false, message: errPayload?.message || 'Admin authorization failed.' };
+                        }
+                        const nextDigest = createPasswordDigest(newPass);
+                        setUsers((prev) =>
+                          (Array.isArray(prev) ? prev : []).map((u) =>
+                            u.id === matchedTarget.id
+                              ? migrateUserWithoutPlaintext({
+                                  ...u,
+                                  passwordHash: nextDigest,
+                                  hasActivePassword: u.status !== 'Inactive'
+                                })
+                              : u
+                          )
+                        );
+                        if (currentUser?.id === matchedTarget.id) {
+                          setCurrentUser((prev) =>
+                            prev && prev.id === matchedTarget.id
+                              ? stripUserAuthSecrets({ ...prev, hasActivePassword: true })
+                              : prev
+                          );
+                        }
+                        recordPasswordChangeAudit({
+                          targetUser: stripUserAuthSecrets(matchedTarget),
+                          actionType: 'Password Reset'
+                        });
+                        return { success: true };
+                      }
+                    : undefined
+                }
               />
             )}
 
             {activeTab === 'users' && (
               <UserManagementView
-                users={users}
+                users={safeUsersDirectory}
                 employees={employees}
                 onCreateUser={(data) => {
                   const id = `USR-${101 + users.length}`;
-                  setUsers((prev) => [...prev, { id, ...data }]);
-                  recordActivity('Users', 'Created User', id, `Created user account ${data.username}.`);
+                  const { newPassword, password: legacyPassword, ...safeFields } = data || {};
+                  const plainSecret = safeText(newPassword || legacyPassword, '123');
+                  const created = migrateUserWithoutPlaintext({
+                    id,
+                    ...safeFields,
+                    passwordHash: createPasswordDigest(plainSecret)
+                  });
+                  setUsers((prev) => [...prev, created]);
+                  recordActivity('Users', 'Created User', id, `Created user account ${created.username}.`);
                 }}
                 onUpdateUser={(id, patch) => {
-                  setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, ...patch } : u)));
-                  recordActivity('Users', 'Updated User', id, `Updated user account ${id}.`);
+                  const existingUser = (Array.isArray(users) ? users : []).find((u) => u.id === id);
+                  const { newPassword, password: legacyPassword, ...safePatch } = patch || {};
+                  const candidateNewPass = safeText(newPassword || legacyPassword).trim();
+                  const passwordDidChange = Boolean(
+                    existingUser &&
+                      candidateNewPass &&
+                      !verifyUserPassword(existingUser, candidateNewPass)
+                  );
+                  const nextStatus = safeText(safePatch.status || existingUser?.status, 'Active');
+                  const nextDigest = candidateNewPass
+                    ? createPasswordDigest(candidateNewPass)
+                    : existingUser?.passwordHash;
+                  const finalPatch = {
+                    ...safePatch,
+                    ...(nextDigest ? { passwordHash: nextDigest } : {}),
+                    hasActivePassword: nextStatus !== 'Inactive' && Boolean(nextDigest)
+                  };
+                  setUsers((prev) => prev.map((u) => (u.id === id ? migrateUserWithoutPlaintext({ ...u, ...finalPatch }) : u)));
+                  if (currentUser?.id === id) {
+                    setCurrentUser((prev) =>
+                      prev && prev.id === id ? stripUserAuthSecrets({ ...prev, ...safePatch, hasActivePassword: finalPatch.hasActivePassword }) : prev
+                    );
+                  }
+                  if (passwordDidChange) {
+                    recordPasswordChangeAudit({
+                      targetUser: stripUserAuthSecrets({ ...existingUser, ...finalPatch }),
+                      actionType: 'Password Changed'
+                    });
+                  } else {
+                    recordActivity('Users', 'Updated User', id, `Updated user account ${id}.`);
+                  }
                 }}
                 onDeleteUser={(id) => {
                   setUsers((prev) => prev.filter((u) => u.id !== id));
@@ -13114,7 +14199,7 @@ export default function App() {
           projects={projects}
           tasks={tasks}
           emergencyTasks={emergencyTasks}
-          users={users}
+          users={safeUsersDirectory}
           isOpen={aiChatOpen}
           setIsOpen={setAiChatOpen}
           containerRef={aiRef}
@@ -13368,6 +14453,97 @@ export default function App() {
                   Done
                 </button>
               </div>
+            </div>
+          </div>
+        )}
+
+        {changePassOpen && (
+          <div
+            onClick={() => setChangePassOpen(false)}
+            className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white text-slate-900 rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4"
+            >
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div>
+                  <h3 className="text-base font-extrabold text-slate-900">Change Password</h3>
+                  <p className="text-[11px] text-slate-500">
+                    Account: <strong>{safeText(currentUser?.fullName)}</strong> ({safeText(currentUser?.username)})
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setChangePassOpen(false)}
+                  aria-label="Close Change Password"
+                  className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 cursor-pointer"
+                >
+                  <Icon name="x" className="w-5 h-5" />
+                </button>
+              </div>
+
+              {cpError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">
+                  {cpError}
+                </div>
+              )}
+              {cpSuccess && (
+                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-700">
+                  {cpSuccess}
+                </div>
+              )}
+
+              <form onSubmit={handleSelfPasswordChange} className="space-y-3.5">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Current Password *</label>
+                  <input
+                    type="password"
+                    required
+                    value={cpCurrent}
+                    onChange={(e) => setCpCurrent(e.target.value)}
+                    placeholder="Enter current password"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">New Password *</label>
+                  <input
+                    type="password"
+                    required
+                    value={cpNew}
+                    onChange={(e) => setCpNew(e.target.value)}
+                    placeholder="Minimum 4 characters"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Confirm New Password *</label>
+                  <input
+                    type="password"
+                    required
+                    value={cpConfirm}
+                    onChange={(e) => setCpConfirm(e.target.value)}
+                    placeholder="Re-enter new password"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs"
+                  />
+                </div>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setChangePassOpen(false)}
+                    className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-5 py-2 rounded-xl tf-brand-btn text-white text-xs font-extrabold cursor-pointer shadow-xs"
+                  >
+                    Update Password
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         )}
