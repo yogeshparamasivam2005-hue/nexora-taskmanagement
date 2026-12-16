@@ -1,4 +1,11 @@
 import React, { useState, useEffect, useMemo, useRef, useId } from 'react';
+import {
+  getDateRangeFromPreset,
+  isDateInRange,
+  isSpanInRange,
+  exportReportExcel,
+  exportReportPdf
+} from './utils/reportExport';
 
 // ============================================================================
 // ERROR BOUNDARY FOR SAFE RUNTIME RECOVERY
@@ -1811,6 +1818,18 @@ function Icon({ name, className = 'w-4 h-4' }) {
       <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
         <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
       </svg>
+    ),
+    menu: (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+        <line x1="3" y1="6" x2="21" y2="6" />
+        <line x1="3" y1="12" x2="21" y2="12" />
+        <line x1="3" y1="18" x2="21" y2="18" />
+      </svg>
+    ),
+    filter: (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+      </svg>
     )
   };
   return icons[name] || null;
@@ -2100,22 +2119,22 @@ function NexoraBrandLogo({ theme = 'dark', size = 'md', className = '' }) {
     size === 'lg'
       ? {
           gap: 'gap-3',
-          icon: 'w-9 h-11',
-          title: 'text-[22px] tracking-[0.2em]',
+          icon: 'w-10 h-12',
+          title: 'text-[23px] tracking-[0.2em]',
           sub: 'text-[11px] tracking-[0.28em] min-h-[15px]'
         }
       : size === 'sm'
       ? {
-          gap: 'gap-2',
-          icon: 'w-7 h-8',
-          title: 'text-[15px] tracking-[0.17em]',
-          sub: 'text-[8.5px] tracking-[0.23em] min-h-[12px]'
+          gap: 'gap-1.5',
+          icon: 'w-6 h-7',
+          title: 'text-[13.5px] tracking-[0.16em]',
+          sub: 'text-[8px] tracking-[0.22em] min-h-[11px]'
         }
       : {
-          gap: 'gap-2.5',
-          icon: 'w-8 h-10',
-          title: 'text-[18px] tracking-[0.18em]',
-          sub: 'text-[9.5px] tracking-[0.25em] min-h-[13px]'
+          gap: 'gap-2',
+          icon: 'w-7 h-9',
+          title: 'text-[16px] tracking-[0.17em]',
+          sub: 'text-[8.5px] tracking-[0.23em] min-h-[12px]'
         };
 
   return (
@@ -2363,7 +2382,7 @@ function LoginScreen({ company, users, employees = [], onLogin, onResetPassword 
   };
 
   return (
-    <div className="min-h-[100dvh] lg:h-[100dvh] flex flex-col justify-between relative overflow-x-hidden lg:overflow-hidden bg-slate-950 text-white">
+    <div className="min-h-[100dvh] flex flex-col justify-between relative overflow-x-hidden bg-slate-950 text-white">
       <video
         autoPlay
         loop
@@ -2385,7 +2404,7 @@ function LoginScreen({ company, users, employees = [], onLogin, onResetPassword 
         className="pointer-events-none fixed inset-0 z-0 bg-gradient-to-t from-slate-950/75 via-transparent to-slate-950/55"
       />
 
-      <div className="flex-1 min-h-0 w-full max-w-7xl mx-auto px-5 sm:px-10 py-4 sm:py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center relative z-10">
+      <div className="flex-1 min-h-0 w-full max-w-[1340px] mx-auto px-5 sm:px-10 py-4 sm:py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center relative z-10">
         <div className="lg:col-span-7 flex flex-col justify-between lg:h-full py-1 space-y-5">
           <div className="space-y-4">
             <div className="flex items-center gap-3">
@@ -2393,7 +2412,7 @@ function LoginScreen({ company, users, employees = [], onLogin, onResetPassword 
                 <TransparentLogo
                   src={company.logoDataUrl}
                   alt={safeText(company?.name, 'Nexora Task One')}
-                  className="h-11 max-w-[210px] object-contain"
+                  className="h-12 max-w-[220px] object-contain"
                 />
               ) : (
                 <NexoraBrandLogo theme="dark" size="lg" />
@@ -2401,92 +2420,92 @@ function LoginScreen({ company, users, employees = [], onLogin, onResetPassword 
             </div>
 
             <div className="space-y-1.5 pt-1">
-              <h1 className="text-3xl sm:text-[42px] font-black tracking-tight text-white leading-[1.12]">
+              <h1 className="text-3xl sm:text-[42px] xl:text-[45px] font-black tracking-tight text-white leading-[1.1]">
                 Welcome to
                 <span className="block">
                   Nexora <span className="text-orange-500">Task One</span>
                 </span>
               </h1>
-              <p className="text-xs sm:text-sm text-slate-200/90 max-w-lg pt-1 leading-relaxed">
+              <p className="text-xs sm:text-[13.5px] text-slate-200/90 max-w-[480px] pt-1 leading-relaxed">
                 Smart Task &amp; Project Management Platform for Teams, Managers &amp; Enterprises
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-xl pt-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-[590px] pt-1">
               <div className="rounded-2xl bg-slate-900/65 backdrop-blur-md border border-white/15 px-4 py-3 shadow-lg space-y-1">
-                <div className="flex items-center gap-2 text-xs font-extrabold text-white">
+                <div className="flex items-center gap-2 text-[12.5px] font-extrabold text-white">
                   <Icon name="tasks" className="w-4 h-4 text-orange-400 shrink-0" />
                   <span>Task Assignment &amp; Flow</span>
                 </div>
-                <p className="text-[11px] text-slate-300 leading-snug">
+                <p className="text-[11.5px] text-slate-300 leading-snug">
                   Track Open, Processing, Solution Provided &amp; live work timers
                 </p>
               </div>
 
               <div className="rounded-2xl bg-slate-900/65 backdrop-blur-md border border-white/15 px-4 py-3 shadow-lg space-y-1">
-                <div className="flex items-center gap-2 text-xs font-extrabold text-white">
+                <div className="flex items-center gap-2 text-[12.5px] font-extrabold text-white">
                   <Icon name="activity" className="w-4 h-4 text-orange-400 shrink-0" />
                   <span>Reschedule &amp; Deadlines</span>
                 </div>
-                <p className="text-[11px] text-slate-300 leading-snug">
+                <p className="text-[11.5px] text-slate-300 leading-snug">
                   Extend tasks in HH:MM format with full deadline audit history
                 </p>
               </div>
 
               <div className="rounded-2xl bg-slate-900/65 backdrop-blur-md border border-white/15 px-4 py-3 shadow-lg space-y-1">
-                <div className="flex items-center gap-2 text-xs font-extrabold text-white">
+                <div className="flex items-center gap-2 text-[12.5px] font-extrabold text-white">
                   <Icon name="bell" className="w-4 h-4 text-orange-400 shrink-0" />
                   <span>Live Bell Notifications</span>
                 </div>
-                <p className="text-[11px] text-slate-300 leading-snug">
+                <p className="text-[11.5px] text-slate-300 leading-snug">
                   Instant unread badges with inline Close Task &amp; Reschedule actions
                 </p>
               </div>
 
               <div className="rounded-2xl bg-slate-900/65 backdrop-blur-md border border-white/15 px-4 py-3 shadow-lg space-y-1">
-                <div className="flex items-center gap-2 text-xs font-extrabold text-white">
+                <div className="flex items-center gap-2 text-[12.5px] font-extrabold text-white">
                   <Icon name="shield" className="w-4 h-4 text-orange-400 shrink-0" />
                   <span>Manager &amp; TL Approvals</span>
                 </div>
-                <p className="text-[11px] text-slate-300 leading-snug">
+                <p className="text-[11.5px] text-slate-300 leading-snug">
                   Streamlined solution reviews &amp; emergency client site logs
                 </p>
               </div>
 
               <div className="rounded-2xl bg-slate-900/65 backdrop-blur-md border border-white/15 px-4 py-3 shadow-lg space-y-1">
-                <div className="flex items-center gap-2 text-xs font-extrabold text-white">
+                <div className="flex items-center gap-2 text-[12.5px] font-extrabold text-white">
                   <Icon name="folder" className="w-4 h-4 text-orange-400 shrink-0" />
                   <span>Client &amp; Project Master</span>
                 </div>
-                <p className="text-[11px] text-slate-300 leading-snug">
+                <p className="text-[11.5px] text-slate-300 leading-snug">
                   Organize clients, multi-country projects &amp; SLA expectations
                 </p>
               </div>
 
               <div className="rounded-2xl bg-slate-900/65 backdrop-blur-md border border-white/15 px-4 py-3 shadow-lg space-y-1">
-                <div className="flex items-center gap-2 text-xs font-extrabold text-white">
+                <div className="flex items-center gap-2 text-[12.5px] font-extrabold text-white">
                   <Icon name="chart" className="w-4 h-4 text-orange-400 shrink-0" />
                   <span>Productivity &amp; Reports</span>
                 </div>
-                <p className="text-[11px] text-slate-300 leading-snug">
+                <p className="text-[11.5px] text-slate-300 leading-snug">
                   Live reschedule analytics, employee history &amp; CSV exports
                 </p>
               </div>
             </div>
           </div>
 
-          <div className="text-[11px] text-slate-300/80 pt-1">
+          <div className="text-[11.5px] text-slate-300/80 pt-1">
             © {new Date().getFullYear()} Nexora Task One • Enterprise Task &amp; Operations Suite
           </div>
         </div>
 
         <div className="lg:col-span-5 flex items-center justify-center lg:justify-end">
-          <div className="w-full max-w-[390px] rounded-2xl bg-slate-900/88 backdrop-blur-xl border border-white/15 shadow-[0_25px_70px_-15px_rgba(0,0,0,0.8)] p-7 sm:p-8 space-y-5">
-            <div className="text-center space-y-2">
+          <div className="w-full max-w-[405px] rounded-2xl bg-slate-900/88 backdrop-blur-xl border border-white/15 shadow-[0_25px_70px_-15px_rgba(0,0,0,0.8)] p-7 sm:p-8 space-y-4">
+            <div className="text-center space-y-1.5">
               <div className="flex justify-center">
                 <NexoraBrandLogo theme="dark" size="md" />
               </div>
-              <h2 className="text-xl font-extrabold text-white pt-1">Sign In</h2>
+              <h2 className="text-xl font-extrabold text-white pt-0.5">Sign In</h2>
             </div>
 
             {error && (
@@ -2519,7 +2538,7 @@ function LoginScreen({ company, users, employees = [], onLogin, onResetPassword 
                     aria-label="User ID"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-transparent rounded-xl text-xs font-medium text-white placeholder-slate-400 focus:outline-none"
+                    className="w-full px-3 py-2.5 bg-transparent rounded-xl text-[13px] font-medium text-white placeholder-slate-400 focus:outline-none"
                     placeholder="Enter username or user ID"
                   />
                 </div>
@@ -2542,7 +2561,7 @@ function LoginScreen({ company, users, employees = [], onLogin, onResetPassword 
                     aria-label="Password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full px-3 py-2.5 pr-10 bg-transparent rounded-xl text-xs font-medium text-white placeholder-slate-400 focus:outline-none"
+                    className="w-full px-3 py-2.5 pr-10 bg-transparent rounded-xl text-[13px] font-medium text-white placeholder-slate-400 focus:outline-none"
                     placeholder="Enter password"
                   />
                   <button
@@ -2577,18 +2596,18 @@ function LoginScreen({ company, users, employees = [], onLogin, onResetPassword 
 
               <button
                 type="submit"
-                className="w-full py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-900 text-xs font-extrabold shadow-md cursor-pointer transition"
+                className="w-full py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-900 text-[13px] font-extrabold shadow-md cursor-pointer transition"
               >
                 Sign In
               </button>
             </form>
 
-            <div className="space-y-2.5 text-center pt-1">
-              <div className="text-[11px] text-slate-300">
+            <div className="space-y-2.5 text-center pt-0.5">
+              <div className="text-[11.5px] text-slate-300">
                 Protected Workspace • <span className="font-bold text-white">Role-Based Access</span>
               </div>
               <div className="flex justify-center">
-                <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-slate-950/75 border border-emerald-500/40 text-[11px] font-bold text-emerald-400 shadow-[0_0_14px_rgba(16,185,129,0.2)]">
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-slate-950/75 border border-emerald-500/40 text-[11.5px] font-bold text-emerald-400 shadow-[0_0_14px_rgba(16,185,129,0.2)]">
                   <span className="w-2 h-2 rounded-full bg-emerald-400" />
                   Healthy
                 </span>
@@ -2768,7 +2787,7 @@ function LoginScreen({ company, users, employees = [], onLogin, onResetPassword 
         </div>
       )}
 
-      <footer className="py-3 px-6 text-center text-[11px] text-slate-500 relative z-10">
+      <footer className="py-2.5 px-6 text-center text-[11.5px] text-slate-400/90 relative z-10">
         © {new Date().getFullYear()} {safeText(company?.name, 'Techconz Nexora Technologies Pvt Ltd')} • All rights reserved
       </footer>
     </div>
@@ -3062,13 +3081,13 @@ function DashboardView({
   const donutCircumference = 2 * Math.PI * donutRadius;
 
   return (
-    <div className="space-y-5 relative pb-12">
+    <div className="space-y-4 relative pb-6">
       <div
         style={{
           background:
             'linear-gradient(122deg, #071326 0%, #0d1f3c 38%, var(--tf-primary, #4f46e5) 84%, var(--tf-secondary, #0d9488) 120%)'
         }}
-        className="rounded-2xl p-6 text-white shadow-lg relative overflow-hidden flex flex-wrap items-center justify-between gap-5"
+        className="rounded-2xl px-4 py-3.5 sm:px-5 sm:py-4 text-white shadow-lg relative overflow-hidden flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5"
       >
         <svg
           aria-hidden="true"
@@ -3086,18 +3105,18 @@ function DashboardView({
           />
         </svg>
 
-        <div className="space-y-2 relative z-10 max-w-2xl">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/12 backdrop-blur-md border border-white/15 text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
-            <span className="w-4 h-4 rounded-full bg-amber-400/20 flex items-center justify-center text-amber-300">
+        <div className="space-y-1 relative z-10 flex-1 min-w-0">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/12 backdrop-blur-md border border-white/15 text-[9.5px] font-extrabold uppercase tracking-wider text-amber-300">
+            <span className="w-3.5 h-3.5 rounded-full bg-amber-400/20 flex items-center justify-center text-amber-300">
               ★
             </span>
             <span>{safeText(currentUser?.role)} Workspace</span>
           </div>
-          <h2 className="text-2xl sm:text-[28px] font-black tracking-tight leading-tight">
+          <h2 className="text-lg sm:text-[22px] xl:text-[24px] font-black tracking-tight leading-tight">
             Welcome back,{' '}
             <span className="text-sky-300">{safeText(currentUser?.fullName)}!</span>
           </h2>
-          <p className="text-xs text-slate-200/90 leading-relaxed">
+          <p className="text-[11px] text-slate-200/90 leading-snug">
             Manage your tasks, track progress and achieve more efficiently •{' '}
             <span className="font-bold text-white">{safeProjects.length} active projects</span> •{' '}
             <span className="font-bold text-amber-200">
@@ -3106,37 +3125,37 @@ function DashboardView({
           </p>
         </div>
 
-        <div className="flex items-center gap-4 relative z-10">
-          <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex items-center gap-2.5 relative z-10 shrink-0">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
             <button
               type="button"
               onClick={() => onNavigate?.('tasks')}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-900 text-xs font-extrabold shadow-md cursor-pointer transition"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-900 text-[11px] font-extrabold shadow-md cursor-pointer transition whitespace-nowrap"
             >
-              <Icon name="dashboard" className="w-3.5 h-3.5 text-indigo-600" />
+              <Icon name="dashboard" className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
               <span>Open Task Board</span>
             </button>
             <button
               type="button"
               onClick={() => onNavigate?.('emergency')}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-red-600 hover:from-rose-600 hover:to-red-700 text-white text-xs font-extrabold shadow-md cursor-pointer transition"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-rose-500 to-red-600 hover:from-rose-600 hover:to-red-700 text-white text-[11px] font-extrabold shadow-md cursor-pointer transition whitespace-nowrap"
             >
-              <Icon name="alert" className="w-3.5 h-3.5" />
+              <Icon name="alert" className="w-3.5 h-3.5 shrink-0" />
               <span>Emergency Tasks ({safeEmergency.length})</span>
             </button>
           </div>
 
           <div
             aria-hidden="true"
-            className="hidden xl:flex items-center gap-2 px-3 py-2 rounded-xl bg-white/10 backdrop-blur-md border border-white/15"
+            className="hidden xl:flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white/10 backdrop-blur-md border border-white/15 shrink-0"
           >
-            <div className="flex items-end gap-1 h-8">
-              <span className="w-1.5 h-3 rounded-t bg-sky-300/70" />
-              <span className="w-1.5 h-5 rounded-t bg-sky-300/85" />
-              <span className="w-1.5 h-4 rounded-t bg-emerald-300/85" />
-              <span className="w-1.5 h-7 rounded-t bg-amber-300" />
+            <div className="flex items-end gap-1 h-7">
+              <span className="w-1.5 h-2.5 rounded-t bg-sky-300/70" />
+              <span className="w-1.5 h-4 rounded-t bg-sky-300/85" />
+              <span className="w-1.5 h-3.5 rounded-t bg-emerald-300/85" />
+              <span className="w-1.5 h-6 rounded-t bg-amber-300" />
             </div>
-            <div className="text-[10px] leading-tight text-white/90 font-bold">
+            <div className="text-[9.5px] leading-tight text-white/90 font-bold">
               <div>Nexora</div>
               <div className="text-orange-300 font-black">Task One</div>
             </div>
@@ -3144,7 +3163,7 @@ function DashboardView({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-3.5">
         {kpiCards.map((card) => {
           const selected = statusFilter === card.key;
           return (
@@ -3157,24 +3176,24 @@ function DashboardView({
                   ? { boxShadow: '0 0 0 2px var(--tf-primary, #4f46e5)' }
                   : undefined
               }
-              className={`rounded-2xl pt-4 px-4 pb-0 text-left border transition-all duration-200 cursor-pointer relative overflow-hidden shadow-xs hover:-translate-y-0.5 hover:shadow-md ${card.cardClass}`}
+              className={`rounded-2xl pt-3 px-3 xl:px-3.5 pb-0 text-left border transition-all duration-200 cursor-pointer relative overflow-hidden shadow-xs hover:-translate-y-0.5 hover:shadow-md ${card.cardClass}`}
             >
-              <div className="flex items-start gap-3 relative z-10">
+              <div className="flex items-start gap-2 xl:gap-2.5 relative z-10">
                 <div
                   style={card.iconStyle}
-                  className="w-10 h-10 rounded-xl text-white flex items-center justify-center shadow-sm shrink-0"
+                  className="w-8 h-8 xl:w-9 xl:h-9 rounded-xl text-white flex items-center justify-center shadow-sm shrink-0"
                 >
-                  <Icon name={card.icon} className="w-5 h-5" />
+                  <Icon name={card.icon} className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
-                  <div className={`text-[11px] font-bold truncate ${darkMode ? 'text-slate-300' : 'text-slate-600'}`}>
+                  <div className={`text-[10px] xl:text-[10.5px] font-bold leading-tight ${darkMode ? 'text-slate-300' : 'text-slate-600'}`}>
                     {card.label}
                   </div>
-                  <div className="text-2xl font-black leading-tight mt-0.5">{card.value}</div>
+                  <div className="text-xl font-black leading-tight mt-0.5">{card.value}</div>
                 </div>
               </div>
 
-              <div className="relative z-10 pt-3 pb-2.5 flex items-center justify-between">
+              <div className="relative z-10 pt-2.5 pb-2 flex items-center justify-between">
                 <span className="text-[10px] font-extrabold text-emerald-600 dark:text-emerald-400">
                   ↑ {card.trend}
                 </span>
@@ -3184,7 +3203,7 @@ function DashboardView({
                 aria-hidden="true"
                 viewBox="0 0 220 38"
                 preserveAspectRatio="none"
-                className="pointer-events-none absolute inset-x-0 bottom-0 w-full h-9 opacity-25"
+                className="pointer-events-none absolute inset-x-0 bottom-0 w-full h-7 opacity-25"
               >
                 <path d={card.wavePath} fill={card.waveColor} />
               </svg>
@@ -3193,22 +3212,22 @@ function DashboardView({
         })}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className={`lg:col-span-5 rounded-2xl p-5 border flex flex-col justify-between gap-4 ${cardSurface}`}>
-          <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-            <div className="flex items-center gap-2.5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className={`lg:col-span-5 rounded-2xl p-4 border flex flex-col justify-between gap-3 ${cardSurface}`}>
+          <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex items-center gap-2 min-w-0">
               <div
                 style={{
                   backgroundColor: 'var(--tf-primary-soft, #eef2ff)',
                   color: 'var(--tf-primary, #4f46e5)'
                 }}
-                className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+                className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
               >
-                <Icon name="chart" className="w-4 h-4" />
+                <Icon name="chart" className="w-3.5 h-3.5" />
               </div>
-              <div>
-                <h3 className="text-sm font-extrabold">Task Status Distribution</h3>
-                <p className="text-[11px] text-slate-500">Click a slice or status to filter deliverables</p>
+              <div className="min-w-0">
+                <h3 className="text-[13px] font-extrabold truncate">Task Status Distribution</h3>
+                <p className="text-[10.5px] text-slate-500 truncate">Click a slice or status to filter deliverables</p>
               </div>
             </div>
             {statusFilter !== 'ALL' ? (
@@ -3216,19 +3235,19 @@ function DashboardView({
                 type="button"
                 onClick={() => setStatusFilter('ALL')}
                 style={{ color: 'var(--tf-primary, #4f46e5)' }}
-                className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-bold hover:underline cursor-pointer"
+                className="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-[10.5px] font-bold hover:underline cursor-pointer shrink-0"
               >
                 Show All
               </button>
             ) : (
-              <span className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-500">
+              <span className="px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-500 shrink-0">
                 All Tasks
               </span>
             )}
           </div>
 
-          <div className="flex-1 py-1 flex flex-col sm:flex-row items-center justify-around gap-5">
-            <div className="relative w-44 h-44 shrink-0 flex items-center justify-center">
+          <div className="flex-1 py-0.5 flex flex-col sm:flex-row lg:flex-col xl:flex-row items-center justify-around gap-3.5">
+            <div className="relative w-36 h-36 xl:w-[156px] xl:h-[156px] shrink-0 flex items-center justify-center">
               <svg viewBox="0 0 140 140" className="w-full h-full -rotate-90 drop-shadow-xs">
                 <circle
                   cx="70"
@@ -3263,18 +3282,18 @@ function DashboardView({
                 })}
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-                <span className="text-2xl font-black leading-none">
+                <span className="text-xl font-black leading-none">
                   {hoveredSlice
                     ? statusSegments.find((s) => s.key === hoveredSlice)?.count ?? counts.total
                     : counts.total}
                 </span>
-                <span className="text-[10px] font-bold text-slate-400 uppercase mt-1 max-w-[78px] truncate">
+                <span className="text-[9.5px] font-bold text-slate-400 uppercase mt-1 max-w-[74px] truncate">
                   {safeText(hoveredSlice, 'Total Tasks')}
                 </span>
               </div>
             </div>
 
-            <div className="w-full space-y-1.5">
+            <div className="w-full space-y-1">
               {statusSegments.map((seg) => {
                 const active = statusFilter === seg.key;
                 return (
@@ -3292,7 +3311,7 @@ function DashboardView({
                           }
                         : undefined
                     }
-                    className={`w-full flex items-center justify-between px-3 py-1.5 rounded-xl text-xs transition cursor-pointer ${
+                    className={`w-full flex items-center justify-between gap-2 px-2.5 py-1 rounded-xl text-[11px] transition cursor-pointer ${
                       active
                         ? 'font-extrabold ring-1 ring-indigo-300'
                         : darkMode
@@ -3300,14 +3319,14 @@ function DashboardView({
                         : 'hover:bg-slate-50 text-slate-700'
                     }`}
                   >
-                    <span className="flex items-center gap-2 font-bold">
+                    <span className="flex items-center gap-2 font-bold min-w-0">
                       <span
                         style={{ backgroundColor: seg.color }}
-                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        className="w-2 h-2 rounded-full shrink-0"
                       />
-                      <span>{seg.label}</span>
+                      <span className="truncate">{seg.label}</span>
                     </span>
-                    <span className="font-mono font-extrabold">
+                    <span className="font-mono font-extrabold shrink-0">
                       {seg.count}{' '}
                       <span className="text-[10px] font-semibold text-slate-400">({seg.pct}%)</span>
                     </span>
@@ -3317,61 +3336,61 @@ function DashboardView({
             </div>
           </div>
 
-          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-3 gap-2 text-center">
-            <div className="px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/70">
+          <div className="pt-2.5 border-t border-slate-100 dark:border-slate-800 grid grid-cols-3 gap-2 text-center">
+            <div className="px-2 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/70">
               <div className="text-[10px] font-bold text-slate-500">In Pipeline</div>
-              <div style={{ color: 'var(--tf-primary, #4f46e5)' }} className="text-sm font-black mt-0.5">
+              <div style={{ color: 'var(--tf-primary, #4f46e5)' }} className="text-[13px] font-black mt-0.5">
                 {counts.assigned + counts.open + counts.processing}
               </div>
             </div>
-            <div className="px-2.5 py-2 rounded-xl bg-amber-50/75 dark:bg-amber-950/30">
+            <div className="px-2 py-1.5 rounded-xl bg-amber-50/75 dark:bg-amber-950/30">
               <div className="text-[10px] font-bold text-amber-700">Awaiting Close</div>
-              <div className="text-sm font-black text-amber-700 mt-0.5">{counts.solution}</div>
+              <div className="text-[13px] font-black text-amber-700 mt-0.5">{counts.solution}</div>
             </div>
-            <div className="px-2.5 py-2 rounded-xl bg-emerald-50/75 dark:bg-emerald-950/30">
+            <div className="px-2 py-1.5 rounded-xl bg-emerald-50/75 dark:bg-emerald-950/30">
               <div className="text-[10px] font-bold text-emerald-700">Completion</div>
-              <div className="text-sm font-black text-emerald-700 mt-0.5">
+              <div className="text-[13px] font-black text-emerald-700 mt-0.5">
                 {counts.total > 0 ? Math.round(((counts.closed + counts.solution) / counts.total) * 100) : 0}%
               </div>
             </div>
           </div>
         </div>
 
-        <div className={`lg:col-span-7 rounded-2xl p-5 border flex flex-col justify-between ${cardSurface}`}>
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-            <div className="flex items-center gap-2.5">
+        <div className={`lg:col-span-7 rounded-2xl p-4 border flex flex-col justify-between ${cardSurface}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
+            <div className="flex items-center gap-2 min-w-0">
               <div
                 style={{
                   backgroundColor: 'var(--tf-primary-soft, #eef2ff)',
                   color: 'var(--tf-primary, #4f46e5)'
                 }}
-                className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+                className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
               >
-                <Icon name="folder" className="w-4 h-4" />
+                <Icon name="folder" className="w-3.5 h-3.5" />
               </div>
-              <div>
-                <h3 className="text-sm font-extrabold">Project Progress &amp; Deliverable Breakdown</h3>
-                <p className="text-[11px] text-slate-500">Completion index across active client engagements</p>
+              <div className="min-w-0">
+                <h3 className="text-[13px] font-extrabold truncate">Project Progress &amp; Deliverable Breakdown</h3>
+                <p className="text-[10.5px] text-slate-500 truncate">Completion index across active client engagements</p>
               </div>
             </div>
-            <div className="flex items-center gap-3 text-[10px] font-bold text-slate-500">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Closed
+            <div className="flex items-center gap-2.5 text-[10px] font-bold text-slate-500">
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2 h-2 rounded-full bg-emerald-500" /> Closed
               </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Solution
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2 h-2 rounded-full bg-amber-500" /> Solution
               </span>
-              <span className="inline-flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-1">
                 <span
                   style={{ backgroundColor: 'var(--tf-primary, #4f46e5)' }}
-                  className="w-2.5 h-2.5 rounded-full"
+                  className="w-2 h-2 rounded-full"
                 />{' '}
                 Active
               </span>
             </div>
           </div>
 
-          <div className="space-y-3.5 pt-4 flex-1 max-h-[340px] overflow-y-auto pr-1">
+          <div className="space-y-2.5 pt-3 flex-1 max-h-[300px] overflow-y-auto overflow-x-hidden pr-1">
             {projectProgressData.map((proj) => {
               const totalSafe = Math.max(1, proj.total);
               const closedPct = (proj.closed / totalSafe) * 100;
@@ -3380,28 +3399,28 @@ function DashboardView({
               return (
                 <div
                   key={proj.id}
-                  className="space-y-1.5 p-2 -mx-2 rounded-xl hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition"
+                  className="space-y-1 p-1.5 rounded-xl hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition"
                 >
-                  <div className="flex items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center justify-between gap-2 text-[11.5px]">
                     <div className="truncate">
                       <span
                         style={{ color: 'var(--tf-primary, #4f46e5)' }}
-                        className="font-mono font-extrabold mr-2"
+                        className="font-mono font-extrabold mr-1.5"
                       >
                         {proj.code}
                       </span>
                       <span className="font-bold">{proj.name}</span>
                     </div>
                     <div className="shrink-0 flex items-center gap-2">
-                      <span className="text-[11px] text-slate-400 font-semibold">
+                      <span className="text-[10.5px] text-slate-400 font-semibold">
                         {proj.closed + proj.solution}/{proj.total} done
                       </span>
-                      <span className="px-2.5 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-black min-w-[42px] text-center">
+                      <span className="px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-black min-w-[38px] text-center">
                         {proj.completionRate}%
                       </span>
                     </div>
                   </div>
-                  <div className="w-full h-2.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex shadow-inner">
+                  <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex shadow-inner">
                     {proj.total > 0 && (
                       <>
                         <div style={{ width: `${closedPct}%` }} className="bg-emerald-500 h-full transition-all duration-300" />
@@ -3423,114 +3442,116 @@ function DashboardView({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className={`lg:col-span-7 rounded-2xl p-5 border flex flex-col justify-between ${cardSurface}`}>
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className={`lg:col-span-7 rounded-2xl p-4 border flex flex-col justify-between ${cardSurface}`}>
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800">
             <div>
-              <h3 className="text-sm font-extrabold">
+              <h3 className="text-[13px] font-extrabold">
                 {isAdminOrTL ? 'Team Workload & SLA Hours' : 'My Expected vs Work Done Hours'}
               </h3>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[10.5px] text-slate-500">
                 Comparing Expected Hours vs actual Work Done Hours (Rose = Exceeded Expected)
               </p>
             </div>
-            <div className="flex items-center gap-3 text-[10px] font-bold text-slate-500">
+            <div className="flex items-center gap-2.5 text-[10px] font-bold text-slate-500">
               <span className="inline-flex items-center gap-1">
                 <span
                   style={{ backgroundColor: 'var(--tf-primary, #4f46e5)' }}
-                  className="w-2.5 h-2.5 rounded-xs"
+                  className="w-2 h-2 rounded-xs"
                 />{' '}
                 Expected Hrs
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500" /> On-Time Work
+                <span className="w-2 h-2 rounded-xs bg-emerald-500" /> On-Time Work
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="w-2.5 h-2.5 rounded-xs bg-rose-500" /> Overtime
+                <span className="w-2 h-2 rounded-xs bg-rose-500" /> Overtime
               </span>
             </div>
           </div>
 
           {workloadHoursData.length === 0 ? (
-            <div className="py-10 text-center text-xs text-slate-400">No task hours logged yet.</div>
+            <div className="py-8 text-center text-xs text-slate-400">No task hours logged yet.</div>
           ) : (
-            <div className="pt-5">
-              <div className="h-44 flex items-end justify-around gap-3 px-2 border-b border-slate-200/80 dark:border-slate-800 pb-2 relative">
-                {workloadHoursData.map((bar, idx) => {
-                  const expPct = Math.max(8, Math.round((bar.expHours / maxChartHours) * 100));
-                  const donePct =
-                    bar.doneHours > 0
-                      ? Math.max(8, Math.round((bar.doneHours / maxChartHours) * 100))
-                      : 4;
-                  const isHovered = hoveredBarIdx === idx;
-                  return (
-                    <div
-                      key={bar.id}
-                      onMouseEnter={() => setHoveredBarIdx(idx)}
-                      onMouseLeave={() => setHoveredBarIdx(null)}
-                      className="flex-1 max-w-[78px] h-full flex flex-col justify-end items-center relative group cursor-pointer"
-                    >
-                      {isHovered && (
-                        <div className="absolute -top-12 z-20 px-2.5 py-1.5 rounded-xl bg-slate-900 text-white text-[10px] font-bold shadow-lg whitespace-nowrap pointer-events-none">
-                          <div>{bar.fullName}</div>
-                          <div className="text-sky-300">
-                            Exp: {bar.expHours}h • Done: {bar.doneHours}h
+            <div className="pt-4 overflow-x-auto">
+              <div className="min-w-[320px]">
+                <div className="h-36 flex items-end justify-around gap-2.5 px-2 border-b border-slate-200/80 dark:border-slate-800 pb-1.5 relative">
+                  {workloadHoursData.map((bar, idx) => {
+                    const expPct = Math.max(8, Math.round((bar.expHours / maxChartHours) * 100));
+                    const donePct =
+                      bar.doneHours > 0
+                        ? Math.max(8, Math.round((bar.doneHours / maxChartHours) * 100))
+                        : 4;
+                    const isHovered = hoveredBarIdx === idx;
+                    return (
+                      <div
+                        key={bar.id}
+                        onMouseEnter={() => setHoveredBarIdx(idx)}
+                        onMouseLeave={() => setHoveredBarIdx(null)}
+                        className="flex-1 max-w-[70px] h-full flex flex-col justify-end items-center relative group cursor-pointer"
+                      >
+                        {isHovered && (
+                          <div className="absolute -top-11 z-20 px-2 py-1 rounded-xl bg-slate-900 text-white text-[10px] font-bold shadow-lg whitespace-nowrap pointer-events-none">
+                            <div>{bar.fullName}</div>
+                            <div className="text-sky-300">
+                              Exp: {bar.expHours}h • Done: {bar.doneHours}h
+                            </div>
                           </div>
+                        )}
+                        <div className="w-full h-28 flex items-end justify-center gap-1">
+                          <div
+                            style={{
+                              height: `${expPct}%`,
+                              backgroundColor: 'var(--tf-primary, #4f46e5)'
+                            }}
+                            className="w-3.5 sm:w-4 rounded-t-md opacity-90 group-hover:opacity-100 transition-all duration-300"
+                          />
+                          <div
+                            style={{ height: `${donePct}%` }}
+                            className={`w-3.5 sm:w-4 rounded-t-md transition-all duration-300 ${
+                              bar.doneHours === 0
+                                ? 'bg-slate-200 dark:bg-slate-700'
+                                : bar.isOvertime
+                                ? 'bg-rose-500 group-hover:bg-rose-600'
+                                : 'bg-emerald-500 group-hover:bg-emerald-600'
+                            }`}
+                          />
                         </div>
-                      )}
-                      <div className="w-full h-36 flex items-end justify-center gap-1.5">
-                        <div
-                          style={{
-                            height: `${expPct}%`,
-                            backgroundColor: 'var(--tf-primary, #4f46e5)'
-                          }}
-                          className="w-4 sm:w-5 rounded-t-md opacity-90 group-hover:opacity-100 transition-all duration-300"
-                        />
-                        <div
-                          style={{ height: `${donePct}%` }}
-                          className={`w-4 sm:w-5 rounded-t-md transition-all duration-300 ${
-                            bar.doneHours === 0
-                              ? 'bg-slate-200 dark:bg-slate-700'
-                              : bar.isOvertime
-                              ? 'bg-rose-500 group-hover:bg-rose-600'
-                              : 'bg-emerald-500 group-hover:bg-emerald-600'
-                          }`}
-                        />
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="flex items-center justify-around gap-2.5 px-2 pt-1.5">
+                  {workloadHoursData.map((bar) => (
+                    <div key={bar.id} className="flex-1 max-w-[70px] text-center">
+                      <div className="text-[10.5px] font-extrabold truncate">{bar.label}</div>
+                      <div className="text-[9.5px] text-slate-400 font-semibold">
+                        {bar.expHours}h / {bar.doneHours}h
                       </div>
                     </div>
-                  );
-                })}
-              </div>
-              <div className="flex items-center justify-around gap-3 px-2 pt-2">
-                {workloadHoursData.map((bar) => (
-                  <div key={bar.id} className="flex-1 max-w-[78px] text-center">
-                    <div className="text-[11px] font-extrabold truncate">{bar.label}</div>
-                    <div className="text-[10px] text-slate-400 font-semibold">
-                      {bar.expHours}h / {bar.doneHours}h
-                    </div>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
             </div>
           )}
         </div>
 
-        <div className={`lg:col-span-5 rounded-2xl p-5 border flex flex-col justify-between space-y-4 ${cardSurface}`}>
+        <div className={`lg:col-span-5 rounded-2xl p-4 border flex flex-col justify-between space-y-3 ${cardSurface}`}>
           <div>
-            <h3 className="text-sm font-extrabold">Priority &amp; Emergency Pulse</h3>
-            <p className="text-[11px] text-slate-500">Task urgency distribution &amp; live client-site approvals</p>
+            <h3 className="text-[13px] font-extrabold">Priority &amp; Emergency Pulse</h3>
+            <p className="text-[10.5px] text-slate-500">Task urgency distribution &amp; live client-site approvals</p>
           </div>
 
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {priorityStats.map((p) => (
               <div key={p.label} className="space-y-1">
-                <div className="flex items-center justify-between text-xs">
+                <div className="flex items-center justify-between text-[11.5px]">
                   <span className="font-bold">{p.label}</span>
                   <span className={`font-extrabold ${p.textClass}`}>
                     {p.count} ({p.pct}%)
                   </span>
                 </div>
-                <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div className="w-full h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                   <div
                     style={{ width: `${p.pct}%` }}
                     className={`h-full rounded-full transition-all duration-300 ${p.barClass}`}
@@ -3540,23 +3561,23 @@ function DashboardView({
             ))}
           </div>
 
-          <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
             <button
               type="button"
               onClick={() => onNavigate?.('emergency')}
-              className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200/80 dark:border-amber-800/60 text-left hover:bg-amber-100/70 transition cursor-pointer"
+              className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200/80 dark:border-amber-800/60 text-left hover:bg-amber-100/70 transition cursor-pointer"
             >
-              <div className="text-[10px] font-extrabold uppercase text-amber-700 dark:text-amber-300">Pending TL</div>
-              <div className="text-xl font-black text-amber-900 dark:text-amber-100 mt-0.5">{counts.emergencyPending}</div>
+              <div className="text-[9.5px] font-extrabold uppercase text-amber-700 dark:text-amber-300">Pending TL</div>
+              <div className="text-lg font-black text-amber-900 dark:text-amber-100 mt-0.5">{counts.emergencyPending}</div>
               <div className="text-[10px] font-semibold text-amber-700 dark:text-amber-300">Emergency Logs</div>
             </button>
             <button
               type="button"
               onClick={() => onNavigate?.('emergency')}
-              className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200/80 dark:border-emerald-800/60 text-left hover:bg-emerald-100/70 transition cursor-pointer"
+              className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200/80 dark:border-emerald-800/60 text-left hover:bg-emerald-100/70 transition cursor-pointer"
             >
-              <div className="text-[10px] font-extrabold uppercase text-emerald-700 dark:text-emerald-300">Approved</div>
-              <div className="text-xl font-black text-emerald-900 dark:text-emerald-100 mt-0.5">{counts.emergencyApproved}</div>
+              <div className="text-[9.5px] font-extrabold uppercase text-emerald-700 dark:text-emerald-300">Approved</div>
+              <div className="text-lg font-black text-emerald-900 dark:text-emerald-100 mt-0.5">{counts.emergencyApproved}</div>
               <div className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">Emergency Logs</div>
             </button>
           </div>
@@ -3564,14 +3585,14 @@ function DashboardView({
       </div>
 
       <div className={`rounded-2xl border overflow-hidden ${cardSurface}`}>
-        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-sm font-extrabold">
+        <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-[13px] font-extrabold">
             <span
               style={{
                 backgroundColor: 'var(--tf-primary-soft, #eef2ff)',
                 color: 'var(--tf-primary, #4f46e5)'
               }}
-              className="w-7 h-7 rounded-lg flex items-center justify-center"
+              className="w-6 h-6 rounded-lg flex items-center justify-center"
             >
               <Icon name="tasks" className="w-3.5 h-3.5" />
             </span>
@@ -3584,7 +3605,7 @@ function DashboardView({
               type="button"
               onClick={() => setStatusFilter('ALL')}
               style={{ color: 'var(--tf-primary, #4f46e5)' }}
-              className="text-xs font-bold hover:underline cursor-pointer"
+              className="text-[11px] font-bold hover:underline cursor-pointer"
             >
               Reset Filter
             </button>
@@ -3592,26 +3613,26 @@ function DashboardView({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-left text-[11.5px]">
             <thead className="bg-slate-50 dark:bg-slate-800/70 text-slate-500 uppercase font-bold border-b border-slate-100 dark:border-slate-800">
               <tr>
-                <th className="px-5 py-3">Task ID</th>
-                <th className="px-5 py-3">Deliverable</th>
-                <th className="px-5 py-3">Assignee</th>
-                <th className="px-5 py-3">Expected</th>
-                <th className="px-5 py-3">Status</th>
+                <th className="px-4 py-2.5">Task ID</th>
+                <th className="px-4 py-2.5">Deliverable</th>
+                <th className="px-4 py-2.5">Assignee</th>
+                <th className="px-4 py-2.5">Expected</th>
+                <th className="px-4 py-2.5">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {filteredTasks.slice(0, 6).map((t) => (
                 <tr key={t.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition">
-                  <td style={{ color: 'var(--tf-primary, #4f46e5)' }} className="px-5 py-3 font-mono font-bold">
+                  <td style={{ color: 'var(--tf-primary, #4f46e5)' }} className="px-4 py-2.5 font-mono font-bold whitespace-nowrap">
                     {safeText(t.code)}
                   </td>
-                  <td className="px-5 py-3 font-bold">{safeText(t.title)}</td>
-                  <td className="px-5 py-3 text-slate-600 dark:text-slate-300">{safeText(t.assigneeName)}</td>
-                  <td className="px-5 py-3 font-semibold">{formatDurationLabel(t.expectedTime)}</td>
-                  <td className="px-5 py-3">
+                  <td className="px-4 py-2.5 font-bold">{safeText(t.title)}</td>
+                  <td className="px-4 py-2.5 text-slate-600 dark:text-slate-300 whitespace-nowrap">{safeText(t.assigneeName)}</td>
+                  <td className="px-4 py-2.5 font-semibold whitespace-nowrap">{formatDurationLabel(t.expectedTime)}</td>
+                  <td className="px-4 py-2.5">
                     <StatusBadge status={t.status} />
                   </td>
                 </tr>
@@ -3625,9 +3646,9 @@ function DashboardView({
         <button
           type="button"
           onClick={() => setEmergencyModalOpen(true)}
-          className="fixed bottom-6 right-6 z-40 inline-flex items-center gap-2 px-4 py-3 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold shadow-xl cursor-pointer transition"
+          className="fixed bottom-4 right-4 z-40 inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-[11.5px] font-extrabold shadow-xl cursor-pointer transition"
         >
-          <Icon name="alert" className="w-4 h-4" />
+          <Icon name="alert" className="w-3.5 h-3.5" />
           <span>Emergency Task</span>
         </button>
       )}
@@ -3846,15 +3867,15 @@ function CompanySetupView({
   if (subTab === 'hub') {
     const activeDomainsCount = safeDomains.filter((d) => (d.status || 'Active') === 'Active').length;
     return (
-      <div className="space-y-5">
-        <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs">
-          <h2 className="text-lg font-extrabold text-slate-900">Company Setup &amp; Masters</h2>
-          <p className="text-xs text-slate-500 mt-0.5">
+      <div className="space-y-4">
+        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs">
+          <h2 className="text-base sm:text-[17px] font-extrabold text-slate-900">Company Setup &amp; Masters</h2>
+          <p className="text-[11.5px] text-slate-500 mt-0.5">
             Configure organization profile, business domains, departments, employees, and document numbering.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-3.5">
           {[
             {
               key: 'company',
@@ -3899,7 +3920,7 @@ function CompanySetupView({
                 if (card.key === 'company') setIsEditingCompany(false);
                 setSubTab(card.key);
               }}
-              className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs hover:border-indigo-500 hover:shadow-md transition text-left flex flex-col justify-between gap-4 cursor-pointer"
+              className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs hover:border-indigo-500 hover:shadow-md transition text-left flex flex-col justify-between gap-3 cursor-pointer"
             >
               <div className="flex items-center justify-between w-full">
                 <div
@@ -3907,17 +3928,17 @@ function CompanySetupView({
                     backgroundColor: 'var(--tf-primary-soft)',
                     color: 'var(--tf-primary)'
                   }}
-                  className="p-2.5 rounded-xl"
+                  className="p-2 rounded-xl"
                 >
-                  <Icon name={card.icon} className="w-5 h-5" />
+                  <Icon name={card.icon} className="w-4 h-4" />
                 </div>
-                <span style={{ color: 'var(--tf-primary)' }} className="text-sm font-black">
+                <span style={{ color: 'var(--tf-primary)' }} className="text-[13px] font-black">
                   {safeText(card.count)}
                 </span>
               </div>
               <div>
-                <h3 className="text-sm font-extrabold text-slate-900">{card.title}</h3>
-                <p className="text-xs text-slate-500 mt-1 line-clamp-2">{card.desc}</p>
+                <h3 className="text-[13px] font-extrabold text-slate-900">{card.title}</h3>
+                <p className="text-[11px] text-slate-500 mt-1 line-clamp-2">{card.desc}</p>
               </div>
             </button>
           ))}
@@ -3927,8 +3948,8 @@ function CompanySetupView({
   }
 
   return (
-    <div className="space-y-5">
-      <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-4">
+      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -4001,11 +4022,11 @@ function CompanySetupView({
             setIsEditingCompany(false);
             flashSaved('Company profile saved!');
           }}
-          className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs space-y-4"
+          className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-3.5"
         >
-          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-wrap items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
-              <div className="w-48 h-16 rounded-xl bg-slate-900 border border-slate-700/60 flex items-center justify-center px-3 py-2 overflow-hidden">
+          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3.5">
+              <div className="w-44 h-14 rounded-xl bg-slate-900 border border-slate-700/60 flex items-center justify-center px-3 py-1.5 overflow-hidden">
                 {(isEditingCompany ? companyForm.logoDataUrl : company?.logoDataUrl) ? (
                   <TransparentLogo
                     src={isEditingCompany ? companyForm.logoDataUrl : company.logoDataUrl}
@@ -4138,26 +4159,26 @@ function CompanySetupView({
       {subTab === 'domains' && (
         <div className="space-y-4">
           <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-left text-[11.5px]">
               <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-100">
                 <tr>
-                  <th className="px-5 py-3.5">Domain ID</th>
-                  <th className="px-5 py-3.5">Domain Name</th>
-                  <th className="px-5 py-3.5">Status</th>
-                  <th className="px-5 py-3.5 text-right">Actions</th>
+                  <th className="px-4 py-3">Domain ID</th>
+                  <th className="px-4 py-3">Domain Name</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {safeDomains.map((dom) => (
                   <tr key={dom.id} className="hover:bg-slate-50/70">
-                    <td style={{ color: 'var(--tf-primary)' }} className="px-5 py-3.5 font-mono font-bold">
+                    <td style={{ color: 'var(--tf-primary)' }} className="px-4 py-3 font-mono font-bold">
                       {safeText(dom.id)}
                     </td>
-                    <td className="px-5 py-3.5 font-bold text-slate-900">{safeText(dom.name)}</td>
-                    <td className="px-5 py-3.5">
+                    <td className="px-4 py-3 font-bold text-slate-900">{safeText(dom.name)}</td>
+                    <td className="px-4 py-3">
                       <StatusBadge status={dom.status || 'Active'} />
                     </td>
-                    <td className="px-5 py-3.5 text-right space-x-1.5">
+                    <td className="px-4 py-3 text-right space-x-1.5">
                       <button
                         type="button"
                         onClick={() => openEditDomain(dom)}
@@ -4290,26 +4311,26 @@ function CompanySetupView({
             </button>
           </div>
           <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-left text-[11.5px]">
               <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-100">
                 <tr>
-                  <th className="px-5 py-3.5">Code</th>
-                  <th className="px-5 py-3.5">Department Name</th>
-                  <th className="px-5 py-3.5">Department Head</th>
-                  <th className="px-5 py-3.5">Status</th>
-                  <th className="px-5 py-3.5 text-right">Actions</th>
+                  <th className="px-4 py-3">Code</th>
+                  <th className="px-4 py-3">Department Name</th>
+                  <th className="px-4 py-3">Department Head</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {safeDepartments.map((d) => (
                   <tr key={d.id}>
-                    <td className="px-5 py-3.5 font-mono font-bold text-indigo-600">{safeText(d.id)}</td>
-                    <td className="px-5 py-3.5 font-bold text-slate-900">{safeText(d.name)}</td>
-                    <td className="px-5 py-3.5 text-slate-600">{safeText(d.head, '—')}</td>
-                    <td className="px-5 py-3.5">
+                    <td className="px-4 py-3 font-mono font-bold text-indigo-600">{safeText(d.id)}</td>
+                    <td className="px-4 py-3 font-bold text-slate-900">{safeText(d.name)}</td>
+                    <td className="px-4 py-3 text-slate-600">{safeText(d.head, '—')}</td>
+                    <td className="px-4 py-3">
                       <StatusBadge status={d.status} />
                     </td>
-                    <td className="px-5 py-3.5 text-right space-x-1.5">
+                    <td className="px-4 py-3 text-right space-x-1.5">
                       <button
                         type="button"
                         onClick={() => {
@@ -4431,28 +4452,28 @@ function CompanySetupView({
             </button>
           </div>
           <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-left text-[11.5px]">
               <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-100">
                 <tr>
-                  <th className="px-5 py-3.5">Emp Code</th>
-                  <th className="px-5 py-3.5">Employee Name</th>
-                  <th className="px-5 py-3.5">Designation</th>
-                  <th className="px-5 py-3.5">Department</th>
-                  <th className="px-5 py-3.5">Status</th>
-                  <th className="px-5 py-3.5 text-right">Actions</th>
+                  <th className="px-4 py-3">Emp Code</th>
+                  <th className="px-4 py-3">Employee Name</th>
+                  <th className="px-4 py-3">Designation</th>
+                  <th className="px-4 py-3">Department</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {safeEmployees.map((emp) => (
                   <tr key={emp.id}>
-                    <td className="px-5 py-3.5 font-mono font-bold text-indigo-600">{safeText(emp.code || emp.id)}</td>
-                    <td className="px-5 py-3.5 font-bold text-slate-900">{safeText(emp.name)}</td>
-                    <td className="px-5 py-3.5 text-slate-600">{safeText(emp.designation)}</td>
-                    <td className="px-5 py-3.5 text-slate-600">{safeText(emp.department)}</td>
-                    <td className="px-5 py-3.5">
+                    <td className="px-4 py-3 font-mono font-bold text-indigo-600">{safeText(emp.code || emp.id)}</td>
+                    <td className="px-4 py-3 font-bold text-slate-900">{safeText(emp.name)}</td>
+                    <td className="px-4 py-3 text-slate-600">{safeText(emp.designation)}</td>
+                    <td className="px-4 py-3 text-slate-600">{safeText(emp.department)}</td>
+                    <td className="px-4 py-3">
                       <StatusBadge status={emp.status} />
                     </td>
-                    <td className="px-5 py-3.5 text-right space-x-1.5">
+                    <td className="px-4 py-3 text-right space-x-1.5">
                       <button
                         type="button"
                         onClick={() => {
@@ -4706,37 +4727,37 @@ function ClientsMasterView({
   };
 
   return (
-    <div className="space-y-5">
-      <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-4">
+    <div className="space-y-4">
+      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div style={{ backgroundColor: 'var(--tf-primary-soft)', color: 'var(--tf-primary)' }} className="p-2.5 rounded-xl">
-            <Icon name="client" className="w-5 h-5" />
+          <div style={{ backgroundColor: 'var(--tf-primary-soft)', color: 'var(--tf-primary)' }} className="p-2 rounded-xl">
+            <Icon name="client" className="w-4 h-4" />
           </div>
           <div>
-            <h2 className="text-lg font-extrabold text-slate-900">Client Master</h2>
-            <p className="text-xs text-slate-500">
+            <h2 className="text-base sm:text-[17px] font-extrabold text-slate-900">Client Master</h2>
+            <p className="text-[11.5px] text-slate-500">
               Manage client organizations, SPOC contacts, GSTIN details, and linked project counts.
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative">
-            <Icon name="search" className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <div className="relative flex-1 sm:flex-initial">
+            <Icon name="search" className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search client ID, name, SPOC..."
-              className="pl-9 pr-3.5 py-2 rounded-xl border border-slate-200 text-xs w-64"
+              className="pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs w-full sm:w-56"
             />
           </div>
           {canManage && (
             <button
               type="button"
               onClick={openAdd}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl tf-brand-btn text-white text-xs font-bold shadow-xs cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl tf-brand-btn text-white text-xs font-bold shadow-xs cursor-pointer"
             >
-              <Icon name="plus" className="w-4 h-4" />
+              <Icon name="plus" className="w-3.5 h-3.5" />
               New Client ({safeText(nextClientCode)})
             </button>
           )}
@@ -4744,16 +4765,16 @@ function ClientsMasterView({
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-x-auto">
-        <table className="w-full text-left text-xs">
+        <table className="w-full text-left text-[11.5px]">
           <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-100">
             <tr>
-              <th className="px-5 py-3.5">Client ID</th>
-              <th className="px-5 py-3.5">Client Organization</th>
-              <th className="px-5 py-3.5">Contact Person</th>
-              <th className="px-5 py-3.5">GSTIN &amp; City</th>
-              <th className="px-5 py-3.5 text-center">Linked Projects</th>
-              <th className="px-5 py-3.5">Status</th>
-              {canManage && <th className="px-5 py-3.5 text-right whitespace-nowrap">Actions</th>}
+              <th className="px-4 py-3">Client ID</th>
+              <th className="px-4 py-3">Client Organization</th>
+              <th className="px-4 py-3">Contact Person</th>
+              <th className="px-4 py-3">GSTIN &amp; City</th>
+              <th className="px-4 py-3 text-center">Linked Projects</th>
+              <th className="px-4 py-3">Status</th>
+              {canManage && <th className="px-4 py-3 text-right whitespace-nowrap">Actions</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -4766,34 +4787,34 @@ function ClientsMasterView({
 
               return (
                 <tr key={c.id} className="hover:bg-slate-50/70">
-                  <td style={{ color: 'var(--tf-primary)' }} className="px-5 py-3.5 font-mono font-bold">
+                  <td style={{ color: 'var(--tf-primary)' }} className="px-4 py-3 font-mono font-bold whitespace-nowrap">
                     {safeText(c.id)}
                   </td>
-                  <td className="px-5 py-3.5 font-bold text-slate-900">{safeText(c.name)}</td>
-                  <td className="px-5 py-3.5 text-slate-600">
+                  <td className="px-4 py-3 font-bold text-slate-900">{safeText(c.name)}</td>
+                  <td className="px-4 py-3 text-slate-600">
                     <div className="font-semibold text-slate-800">{safeText(c.contactPerson, '—')}</div>
-                    <div className="text-[11px] text-slate-400">
+                    <div className="text-[10.5px] text-slate-400">
                       {safeText(c.phone, '—')} • {safeText(c.email, '—')}
                     </div>
                   </td>
-                  <td className="px-5 py-3.5 text-slate-600">
-                    <div className="font-mono text-[11px]">{safeText(c.gstin, '—')}</div>
-                    <div className="text-[11px] text-slate-400">{safeText(c.city, '—')}</div>
+                  <td className="px-4 py-3 text-slate-600">
+                    <div className="font-mono text-[10.5px]">{safeText(c.gstin, '—')}</div>
+                    <div className="text-[10.5px] text-slate-400">{safeText(c.city, '—')}</div>
                   </td>
-                  <td className="px-5 py-3.5 text-center">
+                  <td className="px-4 py-3 text-center">
                     <button
                       type="button"
                       onClick={() => setLinkedProjectsPopupClient(c)}
-                      className="inline-flex items-center justify-center min-w-[36px] px-3 py-1 rounded-xl bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white font-extrabold border border-indigo-200 transition cursor-pointer"
+                      className="inline-flex items-center justify-center min-w-[32px] px-2.5 py-0.5 rounded-xl bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white font-extrabold border border-indigo-200 transition cursor-pointer"
                     >
                       {linkedCount}
                     </button>
                   </td>
-                  <td className="px-5 py-3.5">
+                  <td className="px-4 py-3">
                     <StatusBadge status={c.status || 'Active'} />
                   </td>
                   {canManage && (
-                    <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
                       <div className="inline-flex items-center justify-end gap-1.5">
                         <button
                           type="button"
@@ -5031,23 +5052,23 @@ function ProjectsMasterView({
   }, [safeProjects, search]);
 
   return (
-    <div className="space-y-5">
-      <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-4">
+    <div className="space-y-4">
+      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-extrabold text-slate-900">Projects Master</h2>
-          <p className="text-xs text-slate-500">
+          <h2 className="text-base sm:text-[17px] font-extrabold text-slate-900">Projects Master</h2>
+          <p className="text-[11.5px] text-slate-500">
             Track client projects, domains, countries, assigned Managers &amp; Team Leaders, and deliverables.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative">
-            <Icon name="search" className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <div className="relative flex-1 sm:flex-initial">
+            <Icon name="search" className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search project, domain, country..."
-              className="pl-9 pr-3.5 py-2 rounded-xl border border-slate-200 text-xs w-64"
+              className="pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs w-full sm:w-56"
             />
           </div>
           {canManage && (
@@ -5057,9 +5078,9 @@ function ProjectsMasterView({
                 setEditingProject(null);
                 setModalOpen(true);
               }}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl tf-brand-btn text-white text-xs font-bold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl tf-brand-btn text-white text-xs font-bold cursor-pointer"
             >
-              <Icon name="plus" className="w-4 h-4" />
+              <Icon name="plus" className="w-3.5 h-3.5" />
               New Project ({safeText(nextProjectCode)})
             </button>
           )}
@@ -5067,18 +5088,18 @@ function ProjectsMasterView({
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-x-auto">
-        <table className="w-full text-left text-xs">
+        <table className="w-full text-left text-[11.5px]">
           <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-100">
             <tr>
-              <th className="px-5 py-3.5">Project Code</th>
-              <th className="px-5 py-3.5">Project Name</th>
-              <th className="px-5 py-3.5">Domain &amp; Country</th>
-              <th className="px-5 py-3.5">Client &amp; Dept</th>
-              <th className="px-5 py-3.5">Manager</th>
-              <th className="px-5 py-3.5">Team Leader</th>
-              <th className="px-5 py-3.5 text-center">Tasks</th>
-              <th className="px-5 py-3.5">Status</th>
-              {canManage && <th className="px-5 py-3.5 text-right whitespace-nowrap">Actions</th>}
+              <th className="px-4 py-3">Project Code</th>
+              <th className="px-4 py-3">Project Name</th>
+              <th className="px-4 py-3">Domain &amp; Country</th>
+              <th className="px-4 py-3">Client &amp; Dept</th>
+              <th className="px-4 py-3">Manager</th>
+              <th className="px-4 py-3">Team Leader</th>
+              <th className="px-3 py-3 text-center">Tasks</th>
+              <th className="px-4 py-3">Status</th>
+              {canManage && <th className="px-4 py-3 text-right whitespace-nowrap">Actions</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -5095,41 +5116,41 @@ function ProjectsMasterView({
                 'Unassigned';
               return (
                 <tr key={p.id} className="hover:bg-slate-50/70">
-                  <td style={{ color: 'var(--tf-primary)' }} className="px-5 py-3.5 font-mono font-bold whitespace-nowrap">
+                  <td style={{ color: 'var(--tf-primary)' }} className="px-4 py-3 font-mono font-bold whitespace-nowrap">
                     {safeText(p.code)}
                   </td>
-                  <td className="px-5 py-3.5">
+                  <td className="px-4 py-3">
                     <div className="font-bold text-slate-900">{safeText(p.name)}</div>
-                    <div className="text-[11px] text-slate-400">{safeText(p.description)}</div>
+                    <div className="text-[10.5px] text-slate-400">{safeText(p.description)}</div>
                   </td>
-                  <td className="px-5 py-3.5">
+                  <td className="px-4 py-3">
                     <div className="font-bold text-slate-800">{safeText(p.domain, '—')}</div>
-                    <div className="text-[11px] text-slate-500">{safeText(p.country, '—')}</div>
+                    <div className="text-[10.5px] text-slate-500">{safeText(p.country, '—')}</div>
                   </td>
-                  <td className="px-5 py-3.5">
+                  <td className="px-4 py-3">
                     <div className="font-semibold text-slate-800">{safeText(p.clientName, '—')}</div>
-                    <div className="text-[11px] text-slate-400">{safeText(p.department)}</div>
+                    <div className="text-[10.5px] text-slate-400">{safeText(p.department)}</div>
                   </td>
-                  <td className="px-5 py-3.5 font-bold text-amber-800 whitespace-nowrap">
+                  <td className="px-4 py-3 font-bold text-amber-800 whitespace-nowrap">
                     {resolvedManagerName}
                   </td>
-                  <td className="px-5 py-3.5 font-semibold text-slate-700 whitespace-nowrap">
+                  <td className="px-4 py-3 font-semibold text-slate-700 whitespace-nowrap">
                     {safeText(p.projectManagerName, 'Unassigned')}
                   </td>
-                  <td className="px-5 py-3.5 text-center">
+                  <td className="px-3 py-3 text-center">
                     <button
                       type="button"
                       onClick={() => setTasksPopupProject(p)}
-                      className="inline-flex items-center justify-center min-w-[36px] px-3 py-1 rounded-xl bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white font-extrabold border border-indigo-200 transition cursor-pointer"
+                      className="inline-flex items-center justify-center min-w-[32px] px-2.5 py-0.5 rounded-xl bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white font-extrabold border border-indigo-200 transition cursor-pointer"
                     >
                       {pTasks.length}
                     </button>
                   </td>
-                  <td className="px-5 py-3.5">
+                  <td className="px-4 py-3">
                     <StatusBadge status={p.status} />
                   </td>
                   {canManage && (
-                    <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
                       <div className="inline-flex items-center justify-end gap-1.5">
                         <button
                           type="button"
@@ -5315,7 +5336,7 @@ function ProjectFormModal({ project, nextCode, clients = [], domains = DEFAULT_D
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4"
+        className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 shadow-2xl border border-slate-200 space-y-3.5"
       >
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
           <h3 className="text-base font-extrabold text-slate-900">
@@ -5565,29 +5586,29 @@ function TaskManagementView({
   }, [safeTasks, isAdminOrTL, currentUser, statusFilter, projectFilter, search]);
 
   return (
-    <div className="space-y-5">
-      <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-4">
+    <div className="space-y-4">
+      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-extrabold text-slate-900">Task Management</h2>
-          <p className="text-xs text-slate-500">
+          <h2 className="text-base sm:text-[17px] font-extrabold text-slate-900">Task Management</h2>
+          <p className="text-[11.5px] text-slate-500">
             Workflow: Team Leader assigns → Employee sets Open → Processing → Solution Provided → Team Leader verifies &amp; Closes.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative">
-            <Icon name="search" className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <div className="relative flex-1 sm:flex-initial min-w-[180px]">
+            <Icon name="search" className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search task ID, title, employee..."
-              className="pl-9 pr-3.5 py-2 rounded-xl border border-slate-200 text-xs w-56"
+              className="pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs w-full sm:w-52"
             />
           </div>
           <select
             value={projectFilter}
             onChange={(e) => setProjectFilter(e.target.value)}
-            className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white"
+            className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white"
           >
             <option value="ALL">All Projects</option>
             {safeProjects.map((p) => (
@@ -5599,7 +5620,7 @@ function TaskManagementView({
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold bg-white"
+            className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white"
           >
             <option value="ALL">All Statuses</option>
             <option value="Assigned">Assigned</option>
@@ -5615,9 +5636,9 @@ function TaskManagementView({
                 setEditingTask(null);
                 setModalOpen(true);
               }}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl tf-brand-btn text-white text-xs font-bold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl tf-brand-btn text-white text-xs font-bold cursor-pointer"
             >
-              <Icon name="plus" className="w-4 h-4" />
+              <Icon name="plus" className="w-3.5 h-3.5" />
               Assign Task ({safeText(nextTaskCode)})
             </button>
           )}
@@ -5625,18 +5646,18 @@ function TaskManagementView({
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-x-auto">
-        <table className="w-full text-left text-xs">
-          <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-100">
+        <table className="w-full text-left text-[11px]">
+          <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-100 text-[10px]">
             <tr>
-              <th className="px-5 py-3.5 whitespace-nowrap">Task ID</th>
-              <th className="px-5 py-3.5">Deliverable</th>
-              <th className="px-5 py-3.5">Project</th>
-              <th className="px-5 py-3.5 whitespace-nowrap">Created By</th>
-              <th className="px-5 py-3.5 whitespace-nowrap">Assignee</th>
-              <th className="px-5 py-3.5 whitespace-nowrap">Expected Time</th>
-              <th className="px-5 py-3.5 whitespace-nowrap">Work Done Time</th>
-              <th className="px-5 py-3.5">Status</th>
-              <th className="px-5 py-3.5 text-right whitespace-nowrap">Workflow / Actions</th>
+              <th className="px-2.5 py-2.5 whitespace-nowrap">Task ID</th>
+              <th className="px-2.5 py-2.5">Deliverable</th>
+              <th className="px-2.5 py-2.5">Project</th>
+              <th className="px-2.5 py-2.5">Created By</th>
+              <th className="px-2.5 py-2.5">Assignee</th>
+              <th className="px-2.5 py-2.5 whitespace-nowrap">Expected</th>
+              <th className="px-2.5 py-2.5 whitespace-nowrap">Work Done</th>
+              <th className="px-2.5 py-2.5">Status</th>
+              <th className="px-2.5 py-2.5 text-right whitespace-nowrap">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -5661,7 +5682,7 @@ function TaskManagementView({
 
               return (
                 <tr key={t.id} className="hover:bg-slate-50/70">
-                  <td className="px-5 py-3.5 whitespace-nowrap">
+                  <td className="px-2.5 py-2.5 whitespace-nowrap">
                     <button
                       type="button"
                       onClick={() => onOpenTaskDrawer?.(t.id)}
@@ -5671,7 +5692,7 @@ function TaskManagementView({
                       {safeText(t.code)}
                     </button>
                   </td>
-                  <td className="px-5 py-3.5">
+                  <td className="px-2.5 py-2.5 min-w-[135px] max-w-[190px]">
                     <button
                       type="button"
                       onClick={() => onOpenTaskDrawer?.(t.id)}
@@ -5679,29 +5700,29 @@ function TaskManagementView({
                     >
                       {safeText(t.title)}
                     </button>
-                    <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                    <div className="flex flex-wrap items-center gap-1 mt-1">
                       <span className="shrink-0">
                         <PriorityBadge priority={t.priority} />
                       </span>
                       {t.openedAt && (
-                        <span className="inline-flex flex-wrap items-center gap-2 text-[11px] text-slate-500 font-medium">
-                          <span className="whitespace-nowrap">Opened: {safeText(t.openedAt)}</span>
+                        <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[9.5px] text-slate-500 font-medium">
+                          <span>Opened: {safeText(t.openedAt)}</span>
                           {t.solutionProvidedAt && (
-                            <span className="whitespace-nowrap">Solution: {safeText(t.solutionProvidedAt)}</span>
+                            <span>Solution: {safeText(t.solutionProvidedAt)}</span>
                           )}
                         </span>
                       )}
                     </div>
                   </td>
-                  <td className="px-5 py-3.5 text-slate-600">
+                  <td className="px-2.5 py-2.5 text-slate-600 max-w-[130px] leading-snug">
                     {proj ? `${safeText(proj.code)} • ${safeText(proj.name)}` : safeText(t.projectId)}
                   </td>
-                  <td className="px-5 py-3.5 font-semibold text-slate-700 whitespace-nowrap">{creatorLabel}</td>
-                  <td className="px-5 py-3.5 font-semibold text-slate-800 whitespace-nowrap">{safeText(t.assigneeName)}</td>
-                  <td className="px-5 py-3.5 font-semibold text-slate-700 whitespace-nowrap">
+                  <td className="px-2.5 py-2.5 font-semibold text-slate-700 leading-snug">{creatorLabel}</td>
+                  <td className="px-2.5 py-2.5 font-semibold text-slate-800 leading-snug">{safeText(t.assigneeName)}</td>
+                  <td className="px-2.5 py-2.5 font-semibold text-slate-700 whitespace-nowrap">
                     {formatDurationLabel(t.expectedTime)}
                   </td>
-                  <td className="px-5 py-3.5 font-extrabold whitespace-nowrap">
+                  <td className="px-2.5 py-2.5 font-extrabold whitespace-nowrap">
                     {t.workDoneTime ? (() => {
                       const expMins = durationToMinutes(t.expectedTime);
                       const doneMins = durationToMinutes(t.workDoneTime);
@@ -5715,19 +5736,19 @@ function TaskManagementView({
                       <span className="text-slate-400">—</span>
                     )}
                   </td>
-                  <td className="px-5 py-3.5">
-                    <div className="flex flex-wrap items-center gap-1.5">
+                  <td className="px-2.5 py-2.5">
+                    <div className="flex flex-wrap items-center gap-1">
                       <StatusBadge status={t.status} />
                       {t.approvalStatus && <StatusBadge status={t.approvalStatus} />}
                     </div>
                   </td>
-                  <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                    <div className="inline-flex items-center justify-end gap-1.5">
+                  <td className="px-2.5 py-2.5 text-right whitespace-nowrap">
+                    <div className="inline-flex items-center justify-end gap-1">
                       {isAssignee && t.status === 'Assigned' && (
                         <button
                           type="button"
                           onClick={() => onTaskStatusChange?.(t.id, 'Open')}
-                          className="px-3 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold cursor-pointer"
+                          className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[10.5px] font-bold cursor-pointer"
                         >
                           Mark Open
                         </button>
@@ -5736,7 +5757,7 @@ function TaskManagementView({
                         <button
                           type="button"
                           onClick={() => onTaskStatusChange?.(t.id, 'Processing')}
-                          className="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold cursor-pointer"
+                          className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[10.5px] font-bold cursor-pointer"
                         >
                           Start Processing
                         </button>
@@ -5745,7 +5766,7 @@ function TaskManagementView({
                         <button
                           type="button"
                           onClick={() => onTaskStatusChange?.(t.id, 'Solution Provided')}
-                          className="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold cursor-pointer"
+                          className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[10.5px] font-bold cursor-pointer"
                         >
                           Solution Provided
                         </button>
@@ -5755,14 +5776,14 @@ function TaskManagementView({
                           <button
                             type="button"
                             onClick={() => onTaskStatusChange?.(t.id, 'Close')}
-                            className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer"
+                            className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10.5px] font-bold cursor-pointer"
                           >
                             Close Task
                           </button>
                           <button
                             type="button"
                             onClick={() => setReschedulingTask(t)}
-                            className="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold cursor-pointer"
+                            className="px-2 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[10.5px] font-bold cursor-pointer"
                           >
                             Reschedule
                           </button>
@@ -5880,7 +5901,7 @@ function TaskFormModal({ task, nextCode, projects = [], employees = [], onClose,
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4"
+        className="bg-white rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-5 shadow-2xl border border-slate-200 space-y-3.5"
       >
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
           <h3 className="text-base font-extrabold text-slate-900">
@@ -6038,7 +6059,7 @@ function TaskDetailsDrawer({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl bg-white h-full overflow-y-auto p-6 shadow-2xl border-l border-slate-200 space-y-5"
+        className="w-full max-w-lg bg-white h-full overflow-y-auto p-5 shadow-2xl border-l border-slate-200 space-y-4"
       >
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
           <div className="flex items-center gap-2">
@@ -6358,15 +6379,15 @@ function EmergencyTaskView({
   };
 
   return (
-    <div className="space-y-5">
-      <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-4">
+    <div className="space-y-4">
+      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-rose-50 text-rose-600">
-            <Icon name="alert" className="w-5 h-5" />
+          <div className="p-2 rounded-xl bg-rose-50 text-rose-600">
+            <Icon name="alert" className="w-4 h-4" />
           </div>
           <div>
-            <h2 className="text-lg font-extrabold text-slate-900">Emergency Client Tasks</h2>
-            <p className="text-xs text-slate-500">
+            <h2 className="text-base sm:text-[17px] font-extrabold text-slate-900">Emergency Client Tasks</h2>
+            <p className="text-[11.5px] text-slate-500">
               Start urgent client-site tasks immediately while approval routes to the Team Leader.
             </p>
           </div>
@@ -6375,25 +6396,25 @@ function EmergencyTaskView({
           <button
             type="button"
             onClick={() => setModalOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
           >
-            <Icon name="plus" className="w-4 h-4" />
+            <Icon name="plus" className="w-3.5 h-3.5" />
             Log Emergency Work ({safeText(nextEmergencyCode)})
           </button>
         )}
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-x-auto">
-        <table className="w-full text-left text-xs">
+        <table className="w-full text-left text-[11.5px]">
           <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-100">
             <tr>
-              <th className="px-5 py-3.5">Code</th>
-              <th className="px-5 py-3.5">Client Task &amp; Location</th>
-              <th className="px-5 py-3.5">Project &amp; TL</th>
-              <th className="px-5 py-3.5">Employee &amp; Time</th>
-              <th className="px-5 py-3.5">Work Status</th>
-              <th className="px-5 py-3.5">TL Approval</th>
-              <th className="px-5 py-3.5 text-right">Action</th>
+              <th className="px-4 py-3">Code</th>
+              <th className="px-4 py-3">Client Task &amp; Location</th>
+              <th className="px-4 py-3">Project &amp; TL</th>
+              <th className="px-4 py-3">Employee &amp; Time</th>
+              <th className="px-4 py-3">Work Status</th>
+              <th className="px-4 py-3">TL Approval</th>
+              <th className="px-4 py-3 text-right">Action</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -6402,30 +6423,30 @@ function EmergencyTaskView({
                 (isAdmin || isTL) && safeText(item.approvalStatus).includes('Pending');
               return (
                 <tr key={item.id} className="hover:bg-slate-50/70">
-                  <td className="px-5 py-3.5 font-mono font-bold text-rose-600">{safeText(item.code)}</td>
-                  <td className="px-5 py-3.5">
+                  <td className="px-4 py-3 font-mono font-bold text-rose-600 whitespace-nowrap">{safeText(item.code)}</td>
+                  <td className="px-4 py-3">
                     <div className="font-bold text-slate-900">{safeText(item.title)}</div>
-                    <div className="text-[11px] text-slate-400">Site: {safeText(item.clientLocation)}</div>
+                    <div className="text-[10.5px] text-slate-400">Site: {safeText(item.clientLocation)}</div>
                   </td>
-                  <td className="px-5 py-3.5">
+                  <td className="px-4 py-3">
                     <div className="font-semibold text-slate-800">{safeText(item.projectName)}</div>
-                    <div className="text-[11px] font-semibold text-indigo-600">
+                    <div className="text-[10.5px] font-semibold text-indigo-600">
                       TL: {safeText(item.managerName)}
                     </div>
                   </td>
-                  <td className="px-5 py-3.5">
+                  <td className="px-4 py-3">
                     <div className="font-bold text-slate-800">{safeText(item.employeeName)}</div>
-                    <div className="text-[11px] text-slate-400">
+                    <div className="text-[10.5px] text-slate-400">
                       {safeText(item.startTime)} - {safeText(item.endTime)}
                     </div>
                   </td>
-                  <td className="px-5 py-3.5">
+                  <td className="px-4 py-3">
                     <StatusBadge status={item.workStatus} />
                   </td>
-                  <td className="px-5 py-3.5">
+                  <td className="px-4 py-3">
                     <StatusBadge status={item.approvalStatus} />
                   </td>
-                  <td className="px-5 py-3.5 text-right">
+                  <td className="px-4 py-3 text-right">
                     {canDecide ? (
                       <div className="inline-flex items-center justify-end gap-1.5">
                         <button
@@ -6565,8 +6586,399 @@ function EmergencyTaskView({
 }
 
 // ============================================================================
-// 12. REPORTS VIEW (DETAILED ANALYTICS + MANAGER & TL REPORTS)
+// 12. REPORTS VIEW (DETAILED ANALYTICS + MULTI-FILTERS + EXCEL / PDF / CSV)
 // ============================================================================
+const INITIAL_REPORT_FILTERS = {
+  search: '',
+  datePreset: 'ALL',
+  fromDate: '',
+  toDate: '',
+  employee: 'ALL',
+  manager: 'ALL',
+  projectId: 'ALL',
+  department: 'ALL',
+  taskStatus: 'ALL',
+  projectStatus: 'ALL',
+  priority: 'ALL',
+  clientId: 'ALL',
+  city: 'ALL',
+  approvalStatus: 'ALL'
+};
+
+function ReportFilterBar({
+  filters,
+  isOpen = false,
+  onToggleOpen,
+  onSearchChange,
+  onChange,
+  onDatePresetChange,
+  onApply,
+  onReset,
+  activeCount = 0,
+  hasPendingChanges = false,
+  hasAnyValue = false,
+  resultLabel = '',
+  searchPlaceholder = 'Search records...',
+  showDateRange = false,
+  employeeOptions = [],
+  employeeLabel = 'Employee Name',
+  showEmployee = false,
+  managerOptions = [],
+  managerLabel = 'Manager Name',
+  showManager = false,
+  projectOptions = [],
+  showProject = false,
+  departmentOptions = [],
+  showDepartment = false,
+  statusOptions = [],
+  statusField = 'taskStatus',
+  statusLabel = 'Task Status',
+  showStatus = false,
+  showPriority = false,
+  clientOptions = [],
+  showClient = false,
+  cityOptions = [],
+  showCity = false,
+  approvalOptions = [],
+  showApproval = false
+}) {
+  return (
+    <div className="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 shadow-xs space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
+          <div className="relative flex-1 min-w-[200px] max-w-md">
+            <Icon name="search" className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              aria-label="Search report records"
+              value={filters.search}
+              onChange={(e) => onSearchChange?.(e.target.value)}
+              placeholder={searchPlaceholder}
+              className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs"
+            />
+          </div>
+
+          <button
+            type="button"
+            aria-expanded={isOpen}
+            onClick={onToggleOpen}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-extrabold cursor-pointer transition ${
+              isOpen
+                ? 'border-slate-300 bg-slate-100 hover:bg-slate-200 text-slate-800'
+                : activeCount > 0
+                ? 'border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-700'
+                : 'border-slate-200 bg-white hover:bg-slate-50 text-slate-700'
+            }`}
+          >
+            <Icon name={isOpen ? 'x' : 'filter'} className="w-3.5 h-3.5 text-indigo-600" />
+            <span>{isOpen ? 'Close' : 'Filters'}</span>
+            {!isOpen && activeCount > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] leading-none font-extrabold">
+                {activeCount}
+              </span>
+            )}
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {resultLabel && (
+            <span className="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-700 text-[11px] font-bold">
+              {resultLabel}
+            </span>
+          )}
+          {activeCount > 0 && (
+            <span className="px-2.5 py-1 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-extrabold">
+              {activeCount} Filter{activeCount === 1 ? '' : 's'} Active
+            </span>
+          )}
+          {activeCount > 0 && (
+            <button
+              type="button"
+              onClick={onReset}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold cursor-pointer transition"
+            >
+              <Icon name="x" className="w-3 h-3" />
+              Clear
+            </button>
+          )}
+        </div>
+      </div>
+
+      {isOpen && (
+        <div className="pt-3 border-t border-slate-100 space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5">
+            {showDateRange && (
+              <>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+                    Date Range
+                  </label>
+                  <select
+                    aria-label="Date Range Preset"
+                    value={filters.datePreset}
+                    onChange={(e) => onDatePresetChange(e.target.value)}
+                    className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white"
+                  >
+                    <option value="ALL">All Dates</option>
+                    <option value="today">Today</option>
+                    <option value="last7">Last 7 Days</option>
+                    <option value="thisMonth">This Month</option>
+                    <option value="last30">Last 30 Days</option>
+                    <option value="thisQuarter">This Quarter</option>
+                    <option value="custom">Custom Range</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+                    From Date
+                  </label>
+                  <input
+                    type="date"
+                    aria-label="From Date"
+                    value={filters.fromDate}
+                    onChange={(e) => onChange('fromDate', e.target.value)}
+                    className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs bg-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+                    To Date
+                  </label>
+                  <input
+                    type="date"
+                    aria-label="To Date"
+                    value={filters.toDate}
+                    onChange={(e) => onChange('toDate', e.target.value)}
+                    className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs bg-white"
+                  />
+                </div>
+              </>
+            )}
+
+            {showEmployee && (
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+                  {employeeLabel}
+                </label>
+                <select
+                  aria-label={`Filter by ${employeeLabel}`}
+                  value={filters.employee}
+                  onChange={(e) => onChange('employee', e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white"
+                >
+                  <option value="ALL">All {employeeLabel === 'Team Leader' ? 'Team Leaders' : 'Employees'}</option>
+                  {employeeOptions.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {showManager && (
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+                  {managerLabel}
+                </label>
+                <select
+                  aria-label={`Filter by ${managerLabel}`}
+                  value={filters.manager}
+                  onChange={(e) => onChange('manager', e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white"
+                >
+                  <option value="ALL">All Managers</option>
+                  {managerOptions.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {showProject && (
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+                  Project Name
+                </label>
+                <select
+                  aria-label="Filter by Project Name"
+                  value={filters.projectId}
+                  onChange={(e) => onChange('projectId', e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white"
+                >
+                  <option value="ALL">All Projects</option>
+                  {projectOptions.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {safeText(p.code)} • {safeText(p.name)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {showDepartment && (
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+                  Department
+                </label>
+                <select
+                  aria-label="Filter by Department"
+                  value={filters.department}
+                  onChange={(e) => onChange('department', e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white"
+                >
+                  <option value="ALL">All Departments</option>
+                  {departmentOptions.map((dept) => (
+                    <option key={dept} value={dept}>
+                      {dept}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {showClient && (
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+                  Client
+                </label>
+                <select
+                  aria-label="Filter by Client"
+                  value={filters.clientId}
+                  onChange={(e) => onChange('clientId', e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white"
+                >
+                  <option value="ALL">All Clients</option>
+                  {clientOptions.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {safeText(c.name)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {showCity && (
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+                  City
+                </label>
+                <select
+                  aria-label="Filter by City"
+                  value={filters.city}
+                  onChange={(e) => onChange('city', e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white"
+                >
+                  <option value="ALL">All Cities</option>
+                  {cityOptions.map((cty) => (
+                    <option key={cty} value={cty}>
+                      {cty}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {showStatus && (
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+                  {statusLabel}
+                </label>
+                <select
+                  aria-label={`Filter by ${statusLabel}`}
+                  value={filters[statusField]}
+                  onChange={(e) => onChange(statusField, e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white"
+                >
+                  <option value="ALL">All Statuses</option>
+                  {statusOptions.map((st) => (
+                    <option key={st} value={st}>
+                      {st}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {showApproval && (
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+                  TL Approval
+                </label>
+                <select
+                  aria-label="Filter by TL Approval"
+                  value={filters.approvalStatus}
+                  onChange={(e) => onChange('approvalStatus', e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white"
+                >
+                  <option value="ALL">All Approvals</option>
+                  {approvalOptions.map((ap) => (
+                    <option key={ap} value={ap}>
+                      {ap}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {showPriority && (
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wide text-slate-500 mb-1">
+                  Priority
+                </label>
+                <select
+                  aria-label="Filter by Priority"
+                  value={filters.priority}
+                  onChange={(e) => onChange('priority', e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white"
+                >
+                  <option value="ALL">All Priorities</option>
+                  <option value="High">High</option>
+                  <option value="Medium">Medium</option>
+                  <option value="Low">Low</option>
+                </select>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+            <span className="text-[11px] font-semibold text-slate-500">
+              {hasPendingChanges
+                ? 'Filter selection changed — click Apply to update report results.'
+                : 'Select filter options and click Apply to update the report.'}
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onReset}
+                disabled={!hasAnyValue && activeCount === 0}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border text-xs font-bold transition ${
+                  hasAnyValue || activeCount > 0
+                    ? 'border-slate-200 bg-white hover:bg-rose-50 text-slate-700 hover:text-rose-700 hover:border-rose-200 cursor-pointer'
+                    : 'border-slate-200 bg-slate-50 text-slate-400 cursor-not-allowed'
+                }`}
+              >
+                <Icon name="x" className="w-3.5 h-3.5" />
+                Clear
+              </button>
+              <button
+                type="button"
+                onClick={onApply}
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl tf-brand-btn text-white text-xs font-extrabold shadow-xs cursor-pointer hover:opacity-95 transition"
+              >
+                <Icon name="check" className="w-3.5 h-3.5" />
+                Apply
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ReportsView({
   currentUser,
   clients = [],
@@ -6574,6 +6986,7 @@ function ReportsView({
   tasks = [],
   emergencyTasks = [],
   employees = [],
+  departments = [],
   rescheduleLogs = []
 }) {
   const safeClients = Array.isArray(clients) ? clients : [];
@@ -6581,6 +6994,7 @@ function ReportsView({
   const safeTasks = Array.isArray(tasks) ? tasks : [];
   const safeEmergency = Array.isArray(emergencyTasks) ? emergencyTasks : [];
   const safeEmployees = Array.isArray(employees) ? employees : [];
+  const safeDepartments = Array.isArray(departments) ? departments : [];
   const safeRescheduleLogs = Array.isArray(rescheduleLogs) ? rescheduleLogs : [];
 
   const isAdmin = currentUser?.role === 'Admin';
@@ -6588,13 +7002,9 @@ function ReportsView({
   const canViewManagerReport = isAdmin || isManager;
   const [activeReport, setActiveReport] = useState('hub');
   const [drillPopup, setDrillPopup] = useState(null);
-  const [reportSearch, setReportSearch] = useState('');
-  const [reportSubFilter, setReportSubFilter] = useState('ALL');
-  const [reschEmployeeFilter, setReschEmployeeFilter] = useState('ALL');
-  const [reschProjectFilter, setReschProjectFilter] = useState('ALL');
-  const [reschManagerFilter, setReschManagerFilter] = useState('ALL');
-  const [reschFromDate, setReschFromDate] = useState('');
-  const [reschToDate, setReschToDate] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [draftFilters, setDraftFilters] = useState(INITIAL_REPORT_FILTERS);
+  const [filters, setFilters] = useState(INITIAL_REPORT_FILTERS);
   const [historyPopupTask, setHistoryPopupTask] = useState(null);
   const [empReschPopup, setEmpReschPopup] = useState(null);
 
@@ -6607,17 +7017,166 @@ function ReportsView({
     }
   }, [activeReport, isAdmin, isManager, canViewManagerReport]);
 
+  const resetFilters = () => {
+    setDraftFilters(INITIAL_REPORT_FILTERS);
+    setFilters(INITIAL_REPORT_FILTERS);
+  };
+
+  const applyFilters = () => {
+    setFilters(draftFilters);
+  };
+
   const switchReport = (key) => {
     if (key === 'managers' && !isAdmin && !isManager) return;
     if (key === 'manager_level' && !canViewManagerReport) return;
     setActiveReport(key);
-    setReportSearch('');
-    setReportSubFilter('ALL');
-    setReschEmployeeFilter('ALL');
-    setReschProjectFilter('ALL');
-    setReschManagerFilter('ALL');
-    setReschFromDate('');
-    setReschToDate('');
+    setFiltersOpen(false);
+    resetFilters();
+  };
+
+  const handleSearchChange = (value) => {
+    setDraftFilters((prev) => ({ ...prev, search: value }));
+    setFilters((prev) => ({ ...prev, search: value }));
+  };
+
+  const handleFilterChange = (field, value) => {
+    setDraftFilters((prev) => {
+      if (field === 'fromDate' || field === 'toDate') {
+        const nextFrom = field === 'fromDate' ? value : prev.fromDate;
+        const nextTo = field === 'toDate' ? value : prev.toDate;
+        return {
+          ...prev,
+          [field]: value,
+          datePreset: !nextFrom && !nextTo ? 'ALL' : 'custom'
+        };
+      }
+      return { ...prev, [field]: value };
+    });
+  };
+
+  const handleDatePresetChange = (preset) => {
+    if (preset === 'ALL') {
+      setDraftFilters((prev) => ({ ...prev, datePreset: 'ALL', fromDate: '', toDate: '' }));
+      return;
+    }
+    if (preset === 'custom') {
+      setDraftFilters((prev) => ({ ...prev, datePreset: 'custom' }));
+      return;
+    }
+    const { fromDate, toDate } = getDateRangeFromPreset(preset);
+    setDraftFilters((prev) => ({ ...prev, datePreset: preset, fromDate, toDate }));
+  };
+
+  const hasDraftValues = useMemo(() => {
+    return Object.keys(INITIAL_REPORT_FILTERS).some((k) => draftFilters[k] !== INITIAL_REPORT_FILTERS[k]);
+  }, [draftFilters]);
+
+  const hasPendingFilterChanges = useMemo(() => {
+    return Object.keys(INITIAL_REPORT_FILTERS).some((k) => k !== 'search' && draftFilters[k] !== filters[k]);
+  }, [draftFilters, filters]);
+
+  const activeFilterCount = useMemo(() => {
+    let count = 0;
+    if (filters.search.trim()) count += 1;
+    if (filters.fromDate || filters.toDate) count += 1;
+    if (filters.employee !== 'ALL') count += 1;
+    if (filters.manager !== 'ALL') count += 1;
+    if (filters.projectId !== 'ALL') count += 1;
+    if (filters.department !== 'ALL') count += 1;
+    if (filters.taskStatus !== 'ALL') count += 1;
+    if (filters.projectStatus !== 'ALL') count += 1;
+    if (filters.priority !== 'ALL') count += 1;
+    if (filters.clientId !== 'ALL') count += 1;
+    if (filters.city !== 'ALL') count += 1;
+    if (filters.approvalStatus !== 'ALL') count += 1;
+    return count;
+  }, [filters]);
+
+  const activeFilterSummary = useMemo(() => {
+    const parts = [];
+    if (filters.search.trim()) parts.push(`Search: "${filters.search.trim()}"`);
+    if (filters.fromDate) parts.push(`From: ${filters.fromDate}`);
+    if (filters.toDate) parts.push(`To: ${filters.toDate}`);
+    if (filters.employee !== 'ALL') parts.push(`Employee/TL: ${filters.employee}`);
+    if (filters.manager !== 'ALL') parts.push(`Manager: ${filters.manager}`);
+    if (filters.projectId !== 'ALL') {
+      const p = safeProjects.find((pr) => pr.id === filters.projectId);
+      parts.push(`Project: ${p ? `${p.code} ${p.name}` : filters.projectId}`);
+    }
+    if (filters.department !== 'ALL') parts.push(`Department: ${filters.department}`);
+    if (filters.clientId !== 'ALL') {
+      const c = safeClients.find((cl) => cl.id === filters.clientId);
+      parts.push(`Client: ${c ? c.name : filters.clientId}`);
+    }
+    if (filters.city !== 'ALL') parts.push(`City: ${filters.city}`);
+    if (filters.taskStatus !== 'ALL') parts.push(`Status: ${filters.taskStatus}`);
+    if (filters.projectStatus !== 'ALL') parts.push(`Project Status: ${filters.projectStatus}`);
+    if (filters.approvalStatus !== 'ALL') parts.push(`Approval: ${filters.approvalStatus}`);
+    if (filters.priority !== 'ALL') parts.push(`Priority: ${filters.priority}`);
+    return parts.length > 0 ? parts.join(' | ') : 'All Records';
+  }, [filters, safeProjects, safeClients]);
+
+  const departmentOptions = useMemo(() => {
+    const set = new Set();
+    safeDepartments.forEach((d) => d?.name && set.add(d.name));
+    safeProjects.forEach((p) => p?.department && set.add(p.department));
+    safeEmployees.forEach((e) => e?.department && set.add(e.department));
+    return Array.from(set).sort();
+  }, [safeDepartments, safeProjects, safeEmployees]);
+
+  const employeeNameOptions = useMemo(
+    () => Array.from(new Set(safeEmployees.map((e) => safeText(e.name)).filter(Boolean))).sort(),
+    [safeEmployees]
+  );
+
+  const tlEmployeeList = useMemo(
+    () =>
+      safeEmployees.filter(
+        (emp) =>
+          safeText(emp.designation).toLowerCase().includes('team leader') ||
+          safeProjects.some((p) => p.projectManagerId === emp.id || p.projectManagerName === emp.name)
+      ),
+    [safeEmployees, safeProjects]
+  );
+
+  const tlNameOptions = useMemo(
+    () => Array.from(new Set(tlEmployeeList.map((e) => safeText(e.name)).filter(Boolean))).sort(),
+    [tlEmployeeList]
+  );
+
+  const managerEmployeeList = useMemo(
+    () =>
+      safeEmployees.filter(
+        (emp) =>
+          safeText(emp.designation).toLowerCase().includes('manager') ||
+          safeEmployees.some((sub) => sub.managerId === emp.id)
+      ),
+    [safeEmployees]
+  );
+
+  const cityOptions = useMemo(
+    () => Array.from(new Set(safeClients.map((c) => safeText(c.city)).filter(Boolean))).sort(),
+    [safeClients]
+  );
+
+  const resolveTaskDate = (t) => {
+    const proj = safeProjects.find((p) => p.id === t.projectId);
+    return (
+      safeText(t.createdDate) ||
+      safeText(t.rescheduledDate) ||
+      (t.openedTimestamp ? new Date(t.openedTimestamp).toLocaleDateString('en-CA') : '') ||
+      safeText(proj?.startDate)
+    );
+  };
+
+  const resolveTaskDepartment = (t) => {
+    const proj = safeProjects.find((p) => p.id === t.projectId);
+    const emp = safeEmployees.find(
+      (e) =>
+        e.id === t.assigneeId ||
+        safeText(e.name).toLowerCase() === safeText(t.assigneeName).toLowerCase()
+    );
+    return safeText(proj?.department || emp?.department);
   };
 
   const allRescheduleRecords = useMemo(() => {
@@ -6625,6 +7184,11 @@ function ReportsView({
     const list = safeRescheduleLogs.map((entry) => {
       const liveTask = safeTasks.find((t) => t.id === entry.taskId || t.code === entry.taskCode);
       const proj = safeProjects.find((p) => p.id === (entry.projectId || liveTask?.projectId));
+      const emp = safeEmployees.find(
+        (e) =>
+          e.id === (entry.employeeId || liveTask?.assigneeId) ||
+          safeText(e.name).toLowerCase() === safeText(entry.employeeName || liveTask?.assigneeName).toLowerCase()
+      );
       if (liveTask?.id) seenTaskIds.add(liveTask.id);
       if (entry.taskId) seenTaskIds.add(entry.taskId);
       const fallbackDate = safeText(entry.rescheduledDate || liveTask?.rescheduledDate);
@@ -6642,6 +7206,8 @@ function ReportsView({
         projectName:
           safeText(entry.projectName) ||
           (proj ? `${safeText(proj.code)} • ${safeText(proj.name)}` : '—'),
+        department: safeText(proj?.department || emp?.department),
+        priority: safeText(liveTask?.priority || entry.priority, 'Medium'),
         originalDeadline: safeText(entry.originalDeadline || liveTask?.originalDeadline, '0:00'),
         previousDeadlineAt: safeText(entry.previousDeadlineAt),
         rescheduledDeadline: safeText(entry.rescheduledDeadline || liveTask?.expectedTime, '0:00'),
@@ -6662,6 +7228,11 @@ function ReportsView({
         !seenTaskIds.has(t.id)
       ) {
         const proj = safeProjects.find((p) => p.id === t.projectId);
+        const emp = safeEmployees.find(
+          (e) =>
+            e.id === t.assigneeId ||
+            safeText(e.name).toLowerCase() === safeText(t.assigneeName).toLowerCase()
+        );
         const addedMins = durationToMinutes(t.additionalTime || '00:00');
         const origMins = Math.max(0, durationToMinutes(t.expectedTime) - addedMins);
         const rDate = safeText(t.rescheduledDate, new Date().toLocaleDateString('en-CA'));
@@ -6675,6 +7246,8 @@ function ReportsView({
           employeeName: safeText(t.assigneeName, '—'),
           projectId: safeText(t.projectId),
           projectName: proj ? `${safeText(proj.code)} • ${safeText(proj.name)}` : safeText(t.projectId, '—'),
+          department: safeText(proj?.department || emp?.department),
+          priority: safeText(t.priority, 'Medium'),
           originalDeadline: safeText(t.originalDeadline || minutesToHHMM(origMins)),
           previousDeadlineAt: '',
           rescheduledDeadline: safeText(t.expectedTime),
@@ -6691,48 +7264,678 @@ function ReportsView({
     });
 
     return list;
-  }, [safeRescheduleLogs, safeTasks, safeProjects]);
+  }, [safeRescheduleLogs, safeTasks, safeProjects, safeEmployees]);
 
+  // 1. Filtered Task Execution Report
+  const filteredTasksReport = useMemo(() => {
+    const q = filters.search.trim().toLowerCase();
+    return safeTasks.filter((t) => {
+      const proj = safeProjects.find((p) => p.id === t.projectId);
+      const dept = resolveTaskDepartment(t);
+      const tDate = resolveTaskDate(t);
+      if (!isDateInRange(tDate, filters.fromDate, filters.toDate)) return false;
+      if (filters.employee !== 'ALL' && safeText(t.assigneeName) !== filters.employee) return false;
+      if (filters.projectId !== 'ALL' && t.projectId !== filters.projectId) return false;
+      if (filters.department !== 'ALL' && dept !== filters.department) return false;
+      if (filters.taskStatus !== 'ALL' && t.status !== filters.taskStatus) return false;
+      if (filters.priority !== 'ALL' && t.priority !== filters.priority) return false;
+      if (
+        q &&
+        !safeText(t.code).toLowerCase().includes(q) &&
+        !safeText(t.title).toLowerCase().includes(q) &&
+        !safeText(t.assigneeName).toLowerCase().includes(q) &&
+        !safeText(proj?.name).toLowerCase().includes(q) &&
+        !safeText(proj?.code).toLowerCase().includes(q) &&
+        !dept.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [safeTasks, safeProjects, safeEmployees, filters]);
+
+  // 2. Filtered Reschedule Report
   const filteredRescheduleRecords = useMemo(() => {
-    const q = reportSearch.trim().toLowerCase();
+    const q = filters.search.trim().toLowerCase();
     return allRescheduleRecords.filter((rec) => {
-      if (reschEmployeeFilter !== 'ALL' && rec.employeeName !== reschEmployeeFilter) return false;
-      if (reschProjectFilter !== 'ALL' && rec.projectId !== reschProjectFilter) return false;
-      if (reschManagerFilter !== 'ALL' && rec.managerName !== reschManagerFilter) return false;
-      if (reschFromDate && (!rec.rescheduledDate || rec.rescheduledDate < reschFromDate)) return false;
-      if (reschToDate && (!rec.rescheduledDate || rec.rescheduledDate > reschToDate)) return false;
+      if (filters.employee !== 'ALL' && rec.employeeName !== filters.employee) return false;
+      if (filters.projectId !== 'ALL' && rec.projectId !== filters.projectId) return false;
+      if (filters.manager !== 'ALL' && rec.managerName !== filters.manager) return false;
+      if (filters.department !== 'ALL' && rec.department !== filters.department) return false;
+      if (filters.taskStatus !== 'ALL' && rec.currentStatus !== filters.taskStatus) return false;
+      if (filters.priority !== 'ALL' && rec.priority !== filters.priority) return false;
+      if (!isDateInRange(rec.rescheduledDate, filters.fromDate, filters.toDate)) return false;
       if (
         q &&
         !safeText(rec.taskCode).toLowerCase().includes(q) &&
         !safeText(rec.taskTitle).toLowerCase().includes(q) &&
         !safeText(rec.employeeName).toLowerCase().includes(q) &&
         !safeText(rec.projectName).toLowerCase().includes(q) &&
-        !safeText(rec.managerName).toLowerCase().includes(q)
+        !safeText(rec.managerName).toLowerCase().includes(q) &&
+        !safeText(rec.department).toLowerCase().includes(q)
       ) {
         return false;
       }
       return true;
     });
-  }, [
-    allRescheduleRecords,
-    reschEmployeeFilter,
-    reschProjectFilter,
-    reschManagerFilter,
-    reschFromDate,
-    reschToDate,
-    reportSearch
-  ]);
+  }, [allRescheduleRecords, filters]);
 
-  const exportCsv = (filename, headers, rows) => {
-    const escapeCell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const csvContent = [headers.map(escapeCell).join(','), ...rows.map((r) => r.map(escapeCell).join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
+  // 3. Filtered Project Report
+  const filteredProjectsReport = useMemo(() => {
+    const q = filters.search.trim().toLowerCase();
+    return safeProjects.filter((p) => {
+      if (!isSpanInRange(p.startDate, p.endDate, filters.fromDate, filters.toDate)) return false;
+      if (filters.projectId !== 'ALL' && p.id !== filters.projectId) return false;
+      if (filters.employee !== 'ALL' && safeText(p.projectManagerName) !== filters.employee) return false;
+      if (filters.department !== 'ALL' && safeText(p.department) !== filters.department) return false;
+      if (filters.clientId !== 'ALL' && p.clientId !== filters.clientId) return false;
+      if (filters.projectStatus !== 'ALL' && p.status !== filters.projectStatus) return false;
+      if (
+        q &&
+        !safeText(p.code).toLowerCase().includes(q) &&
+        !safeText(p.name).toLowerCase().includes(q) &&
+        !safeText(p.clientName).toLowerCase().includes(q) &&
+        !safeText(p.domain).toLowerCase().includes(q) &&
+        !safeText(p.country).toLowerCase().includes(q) &&
+        !safeText(p.projectManagerName).toLowerCase().includes(q) &&
+        !safeText(p.department).toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [safeProjects, filters]);
+
+  // 4. Filtered Completed Projects Report
+  const filteredCompletedProjects = useMemo(() => {
+    const q = filters.search.trim().toLowerCase();
+    return safeProjects.filter((p) => {
+      if (p.status !== 'Completed') return false;
+      if (!isDateInRange(p.endDate || p.startDate, filters.fromDate, filters.toDate)) return false;
+      if (filters.projectId !== 'ALL' && p.id !== filters.projectId) return false;
+      if (filters.employee !== 'ALL' && safeText(p.projectManagerName) !== filters.employee) return false;
+      if (filters.department !== 'ALL' && safeText(p.department) !== filters.department) return false;
+      if (filters.clientId !== 'ALL' && p.clientId !== filters.clientId) return false;
+      if (
+        q &&
+        !safeText(p.code).toLowerCase().includes(q) &&
+        !safeText(p.name).toLowerCase().includes(q) &&
+        !safeText(p.clientName).toLowerCase().includes(q) &&
+        !safeText(p.domain).toLowerCase().includes(q) &&
+        !safeText(p.projectManagerName).toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [safeProjects, filters]);
+
+  // 5. Filtered Client Report
+  const filteredClientsReport = useMemo(() => {
+    const q = filters.search.trim().toLowerCase();
+    return safeClients.filter((c) => {
+      const linkedProjs = safeProjects.filter(
+        (p) =>
+          p.clientId === c.id ||
+          safeText(p.clientName).toLowerCase() === safeText(c.name).toLowerCase()
+      );
+      if (filters.projectId !== 'ALL' && !linkedProjs.some((p) => p.id === filters.projectId)) {
+        return false;
+      }
+      if (
+        filters.department !== 'ALL' &&
+        !linkedProjs.some((p) => safeText(p.department) === filters.department)
+      ) {
+        return false;
+      }
+      if (filters.taskStatus !== 'ALL' && safeText(c.status, 'Active') !== filters.taskStatus) {
+        return false;
+      }
+      if (filters.city !== 'ALL' && safeText(c.city) !== filters.city) return false;
+      if (
+        q &&
+        !safeText(c.id).toLowerCase().includes(q) &&
+        !safeText(c.name).toLowerCase().includes(q) &&
+        !safeText(c.contactPerson).toLowerCase().includes(q) &&
+        !safeText(c.city).toLowerCase().includes(q) &&
+        !safeText(c.gstin).toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [safeClients, safeProjects, filters]);
+
+  // 6. Filtered Emergency Tasks Report
+  const filteredEmergencyReport = useMemo(() => {
+    const q = filters.search.trim().toLowerCase();
+    const fallbackToday = new Date().toLocaleDateString('en-CA');
+    return safeEmergency.filter((e) => {
+      const proj = safeProjects.find((p) => p.id === e.projectId);
+      const emp = safeEmployees.find(
+        (item) =>
+          item.id === e.employeeId ||
+          safeText(item.name).toLowerCase() === safeText(e.employeeName).toLowerCase()
+      );
+      const dept = safeText(proj?.department || emp?.department);
+      const emgDate = safeText(e.createdDate, fallbackToday);
+      if (!isDateInRange(emgDate, filters.fromDate, filters.toDate)) return false;
+      if (filters.employee !== 'ALL' && safeText(e.employeeName) !== filters.employee) return false;
+      if (filters.projectId !== 'ALL' && e.projectId !== filters.projectId) return false;
+      if (filters.department !== 'ALL' && dept !== filters.department) return false;
+      if (filters.approvalStatus !== 'ALL' && e.approvalStatus !== filters.approvalStatus) return false;
+      if (filters.taskStatus !== 'ALL' && e.workStatus !== filters.taskStatus) return false;
+      if (
+        q &&
+        !safeText(e.code).toLowerCase().includes(q) &&
+        !safeText(e.title).toLowerCase().includes(q) &&
+        !safeText(e.employeeName).toLowerCase().includes(q) &&
+        !safeText(e.clientLocation).toLowerCase().includes(q) &&
+        !safeText(e.projectName).toLowerCase().includes(q) &&
+        !safeText(e.managerName).toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [safeEmergency, safeProjects, safeEmployees, filters]);
+
+  // 7. Filtered Employee Productivity Report
+  const filteredEmployeeMetrics = useMemo(() => {
+    const q = filters.search.trim().toLowerCase();
+    const hasTaskScopeFilters = Boolean(
+      filters.fromDate ||
+        filters.toDate ||
+        filters.projectId !== 'ALL' ||
+        filters.taskStatus !== 'ALL' ||
+        filters.priority !== 'ALL'
+    );
+
+    return safeEmployees
+      .filter((emp) => {
+        if (filters.employee !== 'ALL' && safeText(emp.name) !== filters.employee) return false;
+        if (filters.department !== 'ALL' && safeText(emp.department) !== filters.department) return false;
+        if (
+          q &&
+          !safeText(emp.name).toLowerCase().includes(q) &&
+          !safeText(emp.code || emp.id).toLowerCase().includes(q) &&
+          !safeText(emp.designation).toLowerCase().includes(q) &&
+          !safeText(emp.department).toLowerCase().includes(q)
+        ) {
+          return false;
+        }
+        return true;
+      })
+      .map((emp) => {
+        const eTasks = safeTasks.filter((t) => {
+          const isMine =
+            t.assigneeId === emp.id ||
+            safeText(t.assigneeName).toLowerCase() === safeText(emp.name).toLowerCase();
+          if (!isMine) return false;
+          if (!isDateInRange(resolveTaskDate(t), filters.fromDate, filters.toDate)) return false;
+          if (filters.projectId !== 'ALL' && t.projectId !== filters.projectId) return false;
+          if (filters.taskStatus !== 'ALL' && t.status !== filters.taskStatus) return false;
+          if (filters.priority !== 'ALL' && t.priority !== filters.priority) return false;
+          return true;
+        });
+
+        const assignedOpen = eTasks.filter((t) => ['Assigned', 'Open'].includes(t.status));
+        const processing = eTasks.filter((t) => t.status === 'Processing');
+        const solution = eTasks.filter((t) => t.status === 'Solution Provided');
+        const closed = eTasks.filter((t) => t.status === 'Close');
+        const completedTasks = [...solution, ...closed];
+        const highPriority = eTasks.filter((t) => t.priority === 'High');
+        const eEmergency = safeEmergency.filter(
+          (emg) =>
+            (emg.employeeId === emp.id ||
+              safeText(emg.employeeName).toLowerCase() === safeText(emp.name).toLowerCase()) &&
+            (filters.projectId === 'ALL' || emg.projectId === filters.projectId)
+        );
+
+        const expectedMins = eTasks.reduce((sum, t) => sum + durationToMinutes(t.expectedTime), 0);
+        const workDoneMins = eTasks.reduce((sum, t) => sum + durationToMinutes(t.workDoneTime), 0);
+        const completedExpectedMins = completedTasks.reduce(
+          (sum, t) => sum + durationToMinutes(t.expectedTime),
+          0
+        );
+        const isOvertime = completedExpectedMins > 0 && workDoneMins > completedExpectedMins;
+        const completionPct =
+          eTasks.length > 0
+            ? Math.round(((closed.length + solution.length * 0.8) / eTasks.length) * 100)
+            : 0;
+
+        let slaStatus = 'No Logged Work';
+        if (workDoneMins > 0) {
+          slaStatus = isOvertime ? 'Overtime' : 'On-Time SLA';
+        } else if (eTasks.length > 0) {
+          slaStatus = 'In Pipeline';
+        }
+
+        const empReschedules = allRescheduleRecords.filter((r) => {
+          const isMine =
+            r.employeeId === emp.id ||
+            safeText(r.employeeName).toLowerCase() === safeText(emp.name).toLowerCase();
+          if (!isMine) return false;
+          if (!isDateInRange(r.rescheduledDate, filters.fromDate, filters.toDate)) return false;
+          if (filters.projectId !== 'ALL' && r.projectId !== filters.projectId) return false;
+          if (filters.taskStatus !== 'ALL' && r.currentStatus !== filters.taskStatus) return false;
+          if (filters.priority !== 'ALL' && r.priority !== filters.priority) return false;
+          return true;
+        });
+
+        const rescheduledByTask = new Map();
+        empReschedules.forEach((rec) => {
+          const key = rec.taskCode || rec.taskId;
+          if (!rescheduledByTask.has(key)) {
+            rescheduledByTask.set(key, {
+              taskCode: rec.taskCode,
+              taskTitle: rec.taskTitle,
+              projectName: rec.projectName,
+              currentStatus: rec.currentStatus,
+              records: []
+            });
+          }
+          rescheduledByTask.get(key).records.push(rec);
+        });
+        const rescheduledTaskGroups = Array.from(rescheduledByTask.values());
+        const rescheduledTaskCount = rescheduledTaskGroups.length;
+        const totalRescheduleCount = empReschedules.length;
+        const totalAddedRescheduleMins = empReschedules.reduce(
+          (sum, r) => sum + durationToMinutes(r.additionalTime),
+          0
+        );
+
+        return {
+          emp,
+          eTasks,
+          assignedOpen,
+          processing,
+          solution,
+          closed,
+          highPriority,
+          eEmergency,
+          expectedMins,
+          workDoneMins,
+          isOvertime,
+          completionPct,
+          slaStatus,
+          empReschedules,
+          rescheduledTaskGroups,
+          rescheduledTaskCount,
+          totalRescheduleCount,
+          totalAddedRescheduleMins
+        };
+      })
+      .filter((m) => !hasTaskScopeFilters || m.eTasks.length > 0 || m.rescheduledTaskCount > 0);
+  }, [safeEmployees, safeTasks, safeProjects, safeEmergency, allRescheduleRecords, filters]);
+
+  // 8. Filtered Team Leader Wise Report
+  const filteredTlGroups = useMemo(() => {
+    const q = filters.search.trim().toLowerCase();
+    return tlEmployeeList
+      .filter((tl) => {
+        if (filters.employee !== 'ALL' && safeText(tl.name) !== filters.employee) return false;
+        if (filters.department !== 'ALL' && safeText(tl.department) !== filters.department) {
+          const hasDeptProj = safeProjects.some(
+            (p) =>
+              (p.projectManagerId === tl.id ||
+                safeText(p.projectManagerName).toLowerCase() === safeText(tl.name).toLowerCase()) &&
+              safeText(p.department) === filters.department
+          );
+          if (!hasDeptProj) return false;
+        }
+        return true;
+      })
+      .map((tl) => {
+        const tlAllProjects = safeProjects.filter(
+          (p) =>
+            p.projectManagerId === tl.id ||
+            safeText(p.projectManagerName).toLowerCase() === safeText(tl.name).toLowerCase()
+        );
+        const filteredTlProjects = tlAllProjects.filter((proj) => {
+          if (filters.projectId !== 'ALL' && proj.id !== filters.projectId) return false;
+          if (filters.department !== 'ALL' && safeText(proj.department) !== filters.department) return false;
+          if (filters.projectStatus !== 'ALL' && proj.status !== filters.projectStatus) return false;
+          if (!isSpanInRange(proj.startDate, proj.endDate, filters.fromDate, filters.toDate)) return false;
+
+          const pTasks = safeTasks.filter((t) => {
+            if (t.projectId !== proj.id) return false;
+            if (filters.taskStatus !== 'ALL' && t.status !== filters.taskStatus) return false;
+            if (filters.priority !== 'ALL' && t.priority !== filters.priority) return false;
+            return true;
+          });
+          if ((filters.taskStatus !== 'ALL' || filters.priority !== 'ALL') && pTasks.length === 0) {
+            return false;
+          }
+
+          const memberNames = Array.from(new Set(pTasks.map((t) => safeText(t.assigneeName)).filter(Boolean)));
+          if (!q) return true;
+          return (
+            safeText(tl.name).toLowerCase().includes(q) ||
+            safeText(proj.code).toLowerCase().includes(q) ||
+            safeText(proj.name).toLowerCase().includes(q) ||
+            safeText(proj.clientName).toLowerCase().includes(q) ||
+            safeText(proj.domain).toLowerCase().includes(q) ||
+            memberNames.some((n) => n.toLowerCase().includes(q))
+          );
+        });
+        return { tl, tlAllProjects, filteredTlProjects };
+      })
+      .filter(
+        ({ tlAllProjects, filteredTlProjects }) =>
+          filteredTlProjects.length > 0 ||
+          (!q &&
+            filters.projectId === 'ALL' &&
+            filters.projectStatus === 'ALL' &&
+            filters.taskStatus === 'ALL' &&
+            filters.priority === 'ALL' &&
+            !filters.fromDate &&
+            !filters.toDate &&
+            tlAllProjects.length === 0)
+      );
+  }, [tlEmployeeList, safeProjects, safeTasks, filters]);
+
+  // 9. Filtered Manager Level Report
+  const filteredManagerGroups = useMemo(() => {
+    const q = filters.search.trim().toLowerCase();
+    const scopedManagers = isManager
+      ? managerEmployeeList.filter(
+          (m) =>
+            m.id === currentUser?.employeeId ||
+            safeText(m.name).toLowerCase() === safeText(currentUser?.fullName).toLowerCase()
+        )
+      : managerEmployeeList;
+
+    return scopedManagers
+      .filter((mgr) => filters.manager === 'ALL' || safeText(mgr.name) === filters.manager)
+      .map((mgr) => {
+        const tlsUnderMgr = safeEmployees.filter(
+          (emp) =>
+            emp.managerId === mgr.id ||
+            safeText(emp.managerName).toLowerCase() === safeText(mgr.name).toLowerCase()
+        );
+        const tlIds = new Set(tlsUnderMgr.map((t) => t.id));
+        const tlNames = new Set(tlsUnderMgr.map((t) => safeText(t.name).toLowerCase()));
+        const mgrProjects = safeProjects.filter(
+          (p) =>
+            tlIds.has(p.projectManagerId) ||
+            tlNames.has(safeText(p.projectManagerName).toLowerCase())
+        );
+
+        const filteredTls = tlsUnderMgr.filter((tl) => {
+          if (filters.employee !== 'ALL' && safeText(tl.name) !== filters.employee) return false;
+          if (filters.department !== 'ALL' && safeText(tl.department) !== filters.department) {
+            const hasDeptProj = safeProjects.some(
+              (p) =>
+                (p.projectManagerId === tl.id ||
+                  safeText(p.projectManagerName).toLowerCase() === safeText(tl.name).toLowerCase()) &&
+                safeText(p.department) === filters.department
+            );
+            if (!hasDeptProj) return false;
+          }
+
+          const tlProjects = safeProjects.filter((p) => {
+            const belongs =
+              p.projectManagerId === tl.id ||
+              safeText(p.projectManagerName).toLowerCase() === safeText(tl.name).toLowerCase();
+            if (!belongs) return false;
+            if (filters.projectId !== 'ALL' && p.id !== filters.projectId) return false;
+            if (filters.department !== 'ALL' && safeText(p.department) !== filters.department) return false;
+            if (filters.projectStatus !== 'ALL' && p.status !== filters.projectStatus) return false;
+            if (!isSpanInRange(p.startDate, p.endDate, filters.fromDate, filters.toDate)) return false;
+            return true;
+          });
+
+          const hasProjFilters = Boolean(
+            filters.projectId !== 'ALL' ||
+              filters.projectStatus !== 'ALL' ||
+              filters.fromDate ||
+              filters.toDate
+          );
+          if (hasProjFilters && tlProjects.length === 0) return false;
+          if (!q) return true;
+
+          const tlProjIds = new Set(tlProjects.map((p) => p.id));
+          const tlTasks = safeTasks.filter((t) => tlProjIds.has(t.projectId));
+          const members = Array.from(new Set(tlTasks.map((t) => safeText(t.assigneeName)).filter(Boolean)));
+          return (
+            safeText(mgr.name).toLowerCase().includes(q) ||
+            safeText(tl.name).toLowerCase().includes(q) ||
+            safeText(tl.department).toLowerCase().includes(q) ||
+            tlProjects.some(
+              (p) =>
+                safeText(p.code).toLowerCase().includes(q) ||
+                safeText(p.name).toLowerCase().includes(q) ||
+                safeText(p.clientName).toLowerCase().includes(q)
+            ) ||
+            members.some((m) => m.toLowerCase().includes(q))
+          );
+        });
+
+        return { mgr, tlsUnderMgr, mgrProjects, filteredTls };
+      })
+      .filter(
+        ({ filteredTls }) =>
+          filteredTls.length > 0 ||
+          (!q &&
+            filters.employee === 'ALL' &&
+            filters.department === 'ALL' &&
+            filters.projectId === 'ALL' &&
+            filters.projectStatus === 'ALL' &&
+            !filters.fromDate &&
+            !filters.toDate)
+      );
+  }, [managerEmployeeList, safeEmployees, safeProjects, safeTasks, isManager, currentUser, filters]);
+
+  const getActiveExportPayload = () => {
+    if (activeReport === 'tasks') {
+      return {
+        baseName: 'Task_Execution_Report',
+        title: 'Task Execution Report',
+        headers: ['Code', 'Title', 'Project', 'Department', 'Assignee', 'Priority', 'Expected', 'Work Done', 'Status'],
+        rows: filteredTasksReport.map((t) => {
+          const proj = safeProjects.find((p) => p.id === t.projectId);
+          return [
+            t.code,
+            t.title,
+            proj ? `${proj.code} - ${proj.name}` : t.projectId,
+            resolveTaskDepartment(t) || '—',
+            t.assigneeName,
+            t.priority,
+            t.expectedTime || '—',
+            t.workDoneTime || '—',
+            t.status
+          ];
+        })
+      };
+    }
+    if (activeReport === 'rescheduled') {
+      return {
+        baseName: 'Reschedule_Report',
+        title: 'Reschedule Report',
+        headers: [
+          'Task Code',
+          'Task Name',
+          'Assigned Employee',
+          'Project',
+          'Department',
+          'Original Deadline',
+          'Updated Deadline',
+          'Additional Time (HH:MM)',
+          'Manager Name',
+          'Rescheduled On',
+          'Current Status'
+        ],
+        rows: filteredRescheduleRecords.map((r) => [
+          r.taskCode,
+          r.taskTitle,
+          r.employeeName,
+          r.projectName,
+          r.department || '—',
+          r.previousDeadlineAt || r.originalDeadline,
+          r.updatedDeadlineAt || r.rescheduledDeadline,
+          r.additionalTime,
+          r.managerName,
+          r.rescheduledOn || '—',
+          r.currentStatus
+        ])
+      };
+    }
+    if (activeReport === 'projects') {
+      return {
+        baseName: 'Project_Detailed_Report',
+        title: 'Project Delivery & Progress Report',
+        headers: ['Code', 'Name', 'Client', 'Department', 'Domain', 'Country', 'Team Leader', 'Timeline', 'Tasks', 'Status'],
+        rows: filteredProjectsReport.map((p) => {
+          const pTasks = safeTasks.filter((t) => t.projectId === p.id);
+          return [
+            p.code,
+            p.name,
+            p.clientName,
+            p.department || '—',
+            p.domain || '—',
+            p.country || '—',
+            p.projectManagerName || '—',
+            `${p.startDate || '—'} -> ${p.endDate || '—'}`,
+            pTasks.length,
+            p.status
+          ];
+        })
+      };
+    }
+    if (activeReport === 'completed_projects') {
+      return {
+        baseName: 'Completed_Projects_Report',
+        title: 'Completed Projects Report',
+        headers: ['Code', 'Project Name', 'Client', 'Department', 'Domain', 'Country', 'Team Leader', 'Start Date', 'End Date', 'Total Tasks', 'Status'],
+        rows: filteredCompletedProjects.map((p) => {
+          const pTasks = safeTasks.filter((t) => t.projectId === p.id);
+          return [
+            p.code,
+            p.name,
+            p.clientName,
+            p.department || '—',
+            p.domain || '—',
+            p.country || '—',
+            p.projectManagerName || '—',
+            p.startDate || '—',
+            p.endDate || '—',
+            pTasks.length,
+            p.status
+          ];
+        })
+      };
+    }
+    if (activeReport === 'clients') {
+      return {
+        baseName: 'Client_Detailed_Report',
+        title: 'Client Engagement & Portfolio Report',
+        headers: ['ID', 'Name', 'SPOC', 'Phone', 'Email', 'GSTIN', 'City', 'Status'],
+        rows: filteredClientsReport.map((c) => [c.id, c.name, c.contactPerson, c.phone, c.email, c.gstin, c.city, c.status])
+      };
+    }
+    if (activeReport === 'emergency') {
+      return {
+        baseName: 'Emergency_Tasks_Detailed_Report',
+        title: 'Emergency Client Tasks Audit Report',
+        headers: ['Code', 'Title', 'Project', 'Team Leader', 'Employee', 'Location', 'Work Status', 'Approval'],
+        rows: filteredEmergencyReport.map((e) => [
+          e.code,
+          e.title,
+          e.projectName,
+          e.managerName,
+          e.employeeName,
+          e.clientLocation,
+          e.workStatus,
+          e.approvalStatus
+        ])
+      };
+    }
+    if (activeReport === 'employees') {
+      return {
+        baseName: 'Employee_Productivity_Report',
+        title: 'Employee Productivity Report',
+        headers: [
+          'Code',
+          'Name',
+          'Designation',
+          'Department',
+          'Total Tasks',
+          'Closed',
+          'Rescheduled Tasks',
+          'Total Reschedules',
+          'Additional Time (HH:MM)',
+          'Productivity %',
+          'SLA Status'
+        ],
+        rows: filteredEmployeeMetrics.map((m) => [
+          m.emp.code || m.emp.id,
+          m.emp.name,
+          m.emp.designation,
+          m.emp.department,
+          m.eTasks.length,
+          m.closed.length,
+          m.rescheduledTaskCount,
+          m.totalRescheduleCount,
+          m.totalAddedRescheduleMins > 0 ? minutesToHHMM(m.totalAddedRescheduleMins).padStart(5, '0') : '00:00',
+          `${m.completionPct}%`,
+          m.slaStatus
+        ])
+      };
+    }
+    if (activeReport === 'managers' && (isAdmin || isManager)) {
+      const rows = [];
+      filteredTlGroups.forEach(({ tl, filteredTlProjects }) => {
+        filteredTlProjects.forEach((p) => {
+          const pTasks = safeTasks.filter(
+            (t) =>
+              t.projectId === p.id &&
+              (filters.taskStatus === 'ALL' || t.status === filters.taskStatus) &&
+              (filters.priority === 'ALL' || t.priority === filters.priority)
+          );
+          const members = Array.from(new Set(pTasks.map((t) => t.assigneeName).filter(Boolean))).join(' | ');
+          rows.push([tl.code || tl.id, tl.name, p.department || tl.department, p.code, p.name, p.status, members || '—', pTasks.length]);
+        });
+      });
+      return {
+        baseName: 'Team_Leader_Wise_Report',
+        title: 'Team Leader Wise Project & Team Report',
+        headers: ['TL Code', 'Team Leader', 'Department', 'Project Code', 'Project Name', 'Project Status', 'Team Members', 'Total Tasks'],
+        rows
+      };
+    }
+    if (activeReport === 'manager_level' && canViewManagerReport) {
+      const rows = [];
+      filteredManagerGroups.forEach(({ mgr, filteredTls }) => {
+        filteredTls.forEach((tl) => {
+          const tlProjects = safeProjects.filter(
+            (p) =>
+              (p.projectManagerId === tl.id ||
+                safeText(p.projectManagerName).toLowerCase() === safeText(tl.name).toLowerCase()) &&
+              (filters.projectId === 'ALL' || p.id === filters.projectId) &&
+              (filters.department === 'ALL' || safeText(p.department) === filters.department) &&
+              (filters.projectStatus === 'ALL' || p.status === filters.projectStatus) &&
+              isSpanInRange(p.startDate, p.endDate, filters.fromDate, filters.toDate)
+          );
+          if (tlProjects.length === 0) {
+            rows.push([mgr.code || mgr.id, mgr.name, tl.code || tl.id, tl.name, '—', '—', '—', '—']);
+          } else {
+            tlProjects.forEach((p) => {
+              const pTasks = safeTasks.filter((t) => t.projectId === p.id);
+              const members = Array.from(new Set(pTasks.map((t) => t.assigneeName).filter(Boolean))).join(' | ');
+              rows.push([mgr.code || mgr.id, mgr.name, tl.code || tl.id, tl.name, p.code, p.name, p.status, members || '—']);
+            });
+          }
+        });
+      });
+      return {
+        baseName: 'Manager_Level_Report',
+        title: 'Manager Level Report',
+        headers: ['Manager ID', 'Manager Name', 'TL ID', 'Team Leader', 'Project Code', 'Project Name', 'Project Status', 'Team Members Working'],
+        rows
+      };
+    }
+    return null;
   };
 
   const userPerms = currentUser?.permissions || buildRolePermissions(currentUser?.role || 'Employee');
@@ -6805,32 +8008,22 @@ function ReportsView({
     }
 
     if (canViewSubReport('report_managers', isAdmin || isManager)) {
-      const tlCount = safeEmployees.filter(
-        (e) =>
-          safeText(e.designation).toLowerCase().includes('team leader') ||
-          safeProjects.some((p) => p.projectManagerId === e.id || p.projectManagerName === e.name)
-      ).length;
       cards.push({
         key: 'managers',
         title: 'Team Leader Wise Report',
         desc: 'Each Team Leader, assigned projects, project status & team members',
-        count: `${tlCount} TLs`
+        count: `${tlEmployeeList.length} TLs`
       });
     }
 
     if (canViewSubReport('report_manager_level', canViewManagerReport)) {
-      const mgrEmployees = safeEmployees.filter(
-        (e) =>
-          safeText(e.designation).toLowerCase().includes('manager') ||
-          safeEmployees.some((sub) => sub.managerId === e.id)
-      );
       const scopedMgrs = isManager
-        ? mgrEmployees.filter(
+        ? managerEmployeeList.filter(
             (m) =>
               m.id === currentUser?.employeeId ||
               safeText(m.name).toLowerCase() === safeText(currentUser?.fullName).toLowerCase()
           )
-        : mgrEmployees;
+        : managerEmployeeList;
       cards.push({
         key: 'manager_level',
         title: 'Manager Wise Report',
@@ -6848,25 +8041,27 @@ function ReportsView({
     safeProjects,
     safeClients.length,
     safeEmergency.length,
-    safeEmployees,
+    safeEmployees.length,
+    tlEmployeeList.length,
+    managerEmployeeList,
     allRescheduleRecords.length
   ]);
 
   return (
-    <div className="space-y-5">
-      <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+    <div className="space-y-4">
+      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           {activeReport !== 'hub' && (
             <button
               type="button"
               onClick={() => switchReport('hub')}
-              className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
+              className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer shrink-0"
             >
               <Icon name="arrowLeft" className="w-4 h-4" />
             </button>
           )}
-          <div>
-            <h2 className="text-lg font-extrabold text-slate-900">
+          <div className="min-w-0">
+            <h2 className="text-base sm:text-[17px] font-extrabold text-slate-900 truncate">
               {activeReport === 'hub' && 'Reports & Analytics Hub'}
               {activeReport === 'tasks' && 'Task Execution Report'}
               {activeReport === 'rescheduled' && 'Reschedule Report'}
@@ -6879,232 +8074,65 @@ function ReportsView({
               {activeReport === 'manager_level' && 'Manager Level Report (Team Leaders, Projects & Team Members)'}
             </h2>
             <p className="text-xs text-slate-500">
-              Click any count badge inside a report table to inspect the underlying document list.
+              {activeReport === 'hub'
+                ? 'Select any report module to filter live records and export to Excel or PDF.'
+                : 'Apply multiple filters below and export the filtered results to Excel or PDF.'}
             </p>
           </div>
         </div>
 
         {activeReport !== 'hub' && (
-          <button
-            type="button"
-            onClick={() => {
-              if (activeReport === 'tasks') {
-                exportCsv(
-                  'Task_Execution_Report.csv',
-                  ['Code', 'Title', 'Project', 'Assignee', 'Expected', 'Work Done', 'Status'],
-                  safeTasks.map((t) => {
-                    const proj = safeProjects.find((p) => p.id === t.projectId);
-                    return [
-                      t.code,
-                      t.title,
-                      proj ? `${proj.code} - ${proj.name}` : t.projectId,
-                      t.assigneeName,
-                      t.expectedTime || '—',
-                      t.workDoneTime || '—',
-                      t.status
-                    ];
-                  })
-                );
-              } else if (activeReport === 'rescheduled') {
-                exportCsv(
-                  'Reschedule_Report.csv',
-                  [
-                    'Task Code',
-                    'Task Name',
-                    'Assigned Employee',
-                    'Project',
-                    'Original Deadline',
-                    'Updated Deadline',
-                    'Additional Time (HH:MM)',
-                    'Manager Name',
-                    'Rescheduled On',
-                    'Current Status'
-                  ],
-                  filteredRescheduleRecords.map((r) => [
-                    r.taskCode,
-                    r.taskTitle,
-                    r.employeeName,
-                    r.projectName,
-                    r.previousDeadlineAt || r.originalDeadline,
-                    r.updatedDeadlineAt || r.rescheduledDeadline,
-                    r.additionalTime,
-                    r.managerName,
-                    r.rescheduledOn || '—',
-                    r.currentStatus
-                  ])
-                );
-              } else if (activeReport === 'projects') {
-                exportCsv(
-                  'Project_Detailed_Report.csv',
-                  ['Code', 'Name', 'Client', 'Domain', 'Country', 'Team Leader', 'Status'],
-                  safeProjects.map((p) => [
-                    p.code,
-                    p.name,
-                    p.clientName,
-                    p.domain || '—',
-                    p.country || '—',
-                    p.projectManagerName || '—',
-                    p.status
-                  ])
-                );
-              } else if (activeReport === 'completed_projects') {
-                const completedList = safeProjects.filter((p) => p.status === 'Completed');
-                exportCsv(
-                  'Completed_Projects_Report.csv',
-                  ['Code', 'Project Name', 'Client', 'Domain', 'Country', 'Manager', 'Team Leader', 'Start Date', 'End Date', 'Total Tasks', 'Status'],
-                  completedList.map((p) => {
-                    const pTasks = safeTasks.filter((t) => t.projectId === p.id);
-                    return [
-                      p.code,
-                      p.name,
-                      p.clientName,
-                      p.domain || '—',
-                      p.country || '—',
-                      p.managerName || '—',
-                      p.projectManagerName || '—',
-                      p.startDate || '—',
-                      p.endDate || '—',
-                      pTasks.length,
-                      p.status
-                    ];
-                  })
-                );
-              } else if (activeReport === 'clients') {
-                exportCsv(
-                  'Client_Detailed_Report.csv',
-                  ['ID', 'Name', 'SPOC', 'Phone', 'Email', 'GSTIN', 'City', 'Status'],
-                  safeClients.map((c) => [c.id, c.name, c.contactPerson, c.phone, c.email, c.gstin, c.city, c.status])
-                );
-              } else if (activeReport === 'emergency') {
-                exportCsv(
-                  'Emergency_Tasks_Detailed_Report.csv',
-                  ['Code', 'Title', 'Project', 'Team Leader', 'Employee', 'Location', 'Work Status', 'Approval'],
-                  safeEmergency.map((e) => [
-                    e.code,
-                    e.title,
-                    e.projectName,
-                    e.managerName,
-                    e.employeeName,
-                    e.clientLocation,
-                    e.workStatus,
-                    e.approvalStatus
-                  ])
-                );
-              } else if (activeReport === 'employees') {
-                exportCsv(
-                  'Employee_Productivity_Report.csv',
-                  [
-                    'Code',
-                    'Name',
-                    'Designation',
-                    'Department',
-                    'Total Tasks',
-                    'Closed',
-                    'Rescheduled Tasks',
-                    'Total Reschedules',
-                    'Additional Time (HH:MM)',
-                    'Productivity %'
-                  ],
-                  safeEmployees.map((emp) => {
-                    const eTasks = safeTasks.filter(
-                      (t) =>
-                        t.assigneeId === emp.id ||
-                        safeText(t.assigneeName).toLowerCase() === safeText(emp.name).toLowerCase()
-                    );
-                    const closed = eTasks.filter((t) => t.status === 'Close').length;
-                    const sol = eTasks.filter((t) => t.status === 'Solution Provided').length;
-                    const pct = eTasks.length > 0 ? Math.round(((closed + sol * 0.8) / eTasks.length) * 100) : 0;
-                    const empResch = allRescheduleRecords.filter(
-                      (r) =>
-                        r.employeeId === emp.id ||
-                        safeText(r.employeeName).toLowerCase() === safeText(emp.name).toLowerCase()
-                    );
-                    const uniqueReschTasks = new Set(empResch.map((r) => r.taskCode || r.taskId)).size;
-                    const extraM = empResch.reduce((s, r) => s + durationToMinutes(r.additionalTime), 0);
-                    return [
-                      emp.code || emp.id,
-                      emp.name,
-                      emp.designation,
-                      emp.department,
-                      eTasks.length,
-                      closed,
-                      uniqueReschTasks,
-                      empResch.length,
-                      extraM > 0 ? minutesToHHMM(extraM).padStart(5, '0') : '00:00',
-                      `${pct}%`
-                    ];
-                  })
-                );
-              } else if (activeReport === 'managers' && (isAdmin || isManager)) {
-                exportCsv(
-                  'Team_Leader_Wise_Report.csv',
-                  ['TL Code', 'Team Leader', 'Department', 'Project Code', 'Project Name', 'Project Status', 'Team Members', 'Total Tasks'],
-                  safeProjects.map((p) => {
-                    const pTasks = safeTasks.filter((t) => t.projectId === p.id);
-                    const members = Array.from(new Set(pTasks.map((t) => t.assigneeName).filter(Boolean))).join(' | ');
-                    return [p.projectManagerId || '—', p.projectManagerName, p.department, p.code, p.name, p.status, members || '—', pTasks.length];
-                  })
-                );
-              } else if (activeReport === 'manager_level' && canViewManagerReport) {
-                const mgrRows = [];
-                const allMgrs = safeEmployees.filter(
-                  (e) =>
-                    safeText(e.designation).toLowerCase().includes('manager') ||
-                    safeEmployees.some((sub) => sub.managerId === e.id)
-                );
-                const targetMgrs = isManager
-                  ? allMgrs.filter(
-                      (m) =>
-                        m.id === currentUser?.employeeId ||
-                        safeText(m.name).toLowerCase() === safeText(currentUser?.fullName).toLowerCase()
-                    )
-                  : allMgrs;
-                targetMgrs.forEach((mgr) => {
-                  const tls = safeEmployees.filter(
-                    (e) =>
-                      e.managerId === mgr.id ||
-                      safeText(e.managerName).toLowerCase() === safeText(mgr.name).toLowerCase()
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                const payload = getActiveExportPayload();
+                if (payload) {
+                  exportReportExcel(
+                    `${payload.baseName}.xls`,
+                    payload.title,
+                    activeFilterSummary,
+                    payload.headers,
+                    payload.rows
                   );
-                  tls.forEach((tl) => {
-                    const tlProjects = safeProjects.filter(
-                      (p) =>
-                        p.projectManagerId === tl.id ||
-                        safeText(p.projectManagerName).toLowerCase() === safeText(tl.name).toLowerCase()
-                    );
-                    if (tlProjects.length === 0) {
-                      mgrRows.push([mgr.code || mgr.id, mgr.name, tl.code || tl.id, tl.name, '—', '—', '—', '—']);
-                    } else {
-                      tlProjects.forEach((p) => {
-                        const pTasks = safeTasks.filter((t) => t.projectId === p.id);
-                        const members = Array.from(new Set(pTasks.map((t) => t.assigneeName).filter(Boolean))).join(' | ');
-                        mgrRows.push([mgr.code || mgr.id, mgr.name, tl.code || tl.id, tl.name, p.code, p.name, p.status, members || '—']);
-                      });
-                    }
-                  });
-                });
-                exportCsv(
-                  'Manager_Level_Report.csv',
-                  ['Manager ID', 'Manager Name', 'TL ID', 'Team Leader', 'Project Code', 'Project Name', 'Project Status', 'Team Members Working'],
-                  mgrRows
-                );
-              }
-            }}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl tf-brand-btn text-white text-xs font-bold cursor-pointer"
-          >
-            <Icon name="download" className="w-4 h-4" />
-            Export CSV
-          </button>
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer shadow-xs"
+            >
+              <Icon name="download" className="w-3.5 h-3.5" />
+              Export Excel
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const payload = getActiveExportPayload();
+                if (payload) {
+                  exportReportPdf(
+                    `${payload.baseName}.pdf`,
+                    payload.title,
+                    activeFilterSummary,
+                    payload.headers,
+                    payload.rows
+                  );
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer shadow-xs"
+            >
+              <Icon name="download" className="w-3.5 h-3.5" />
+              Export PDF
+            </button>
+          </div>
         )}
       </div>
 
       {activeReport === 'hub' && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {reportCards.map((rc) => (
             <button
               key={rc.key}
               type="button"
               onClick={() => switchReport(rc.key)}
-              className={`rounded-2xl p-6 border shadow-xs hover:border-indigo-500 hover:shadow-md transition text-left flex flex-col justify-between gap-4 cursor-pointer ${
+              className={`rounded-2xl p-4 sm:p-5 border shadow-xs hover:border-indigo-500 hover:shadow-md transition text-left flex flex-col justify-between gap-3.5 cursor-pointer ${
                 rc.highlight
                   ? 'bg-sky-50/70 border-sky-200'
                   : 'bg-white border-slate-200/80'
@@ -7113,15 +8141,15 @@ function ReportsView({
               <div className="flex items-center justify-between w-full">
                 <div
                   style={{ backgroundColor: 'var(--tf-primary-soft)', color: 'var(--tf-primary)' }}
-                  className="p-2.5 rounded-xl"
+                  className="p-2 rounded-xl"
                 >
-                  <Icon name="chart" className="w-5 h-5" />
+                  <Icon name="chart" className="w-4 h-4" />
                 </div>
                 <span
                   style={rc.highlight ? undefined : { color: 'var(--tf-primary)' }}
-                  className={`text-xs font-black ${
+                  className={`text-[11.5px] font-black ${
                     rc.highlight
-                      ? 'px-2.5 py-1 rounded-full bg-sky-50 text-sky-700 border border-sky-200'
+                      ? 'px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200'
                       : ''
                   }`}
                 >
@@ -7129,74 +8157,58 @@ function ReportsView({
                 </span>
               </div>
               <div>
-                <h3 className="text-sm font-extrabold text-slate-900">{safeText(rc.title)}</h3>
-                <p className="text-xs text-slate-500 mt-1">{safeText(rc.desc)}</p>
+                <h3 className="text-[13px] font-extrabold text-slate-900">{safeText(rc.title)}</h3>
+                <p className="text-[11.5px] text-slate-500 mt-1">{safeText(rc.desc)}</p>
               </div>
             </button>
           ))}
         </div>
       )}
 
-      {activeReport === 'managers' && canViewSubReport('report_managers', isAdmin || isManager) && (() => {
-        const tlEmployees = safeEmployees.filter(
-          (emp) =>
-            safeText(emp.designation).toLowerCase().includes('team leader') ||
-            safeProjects.some((p) => p.projectManagerId === emp.id || p.projectManagerName === emp.name)
-        );
+      {activeReport === 'managers' && canViewSubReport('report_managers', isAdmin || isManager) && (
+        <div className="space-y-4">
+          <ReportFilterBar
+            filters={draftFilters}
+            isOpen={filtersOpen}
+            onToggleOpen={() => setFiltersOpen((o) => !o)}
+            onSearchChange={handleSearchChange}
+            onChange={handleFilterChange}
+            onDatePresetChange={handleDatePresetChange}
+            onApply={applyFilters}
+            onReset={resetFilters}
+            activeCount={activeFilterCount}
+            hasPendingChanges={hasPendingFilterChanges}
+            hasAnyValue={hasDraftValues}
+            resultLabel={`Showing ${filteredTlGroups.length} TL${filteredTlGroups.length === 1 ? '' : 's'}`}
+            searchPlaceholder="Search TL, project, client, member..."
+            showDateRange
+            showEmployee
+            employeeLabel="Team Leader"
+            employeeOptions={tlNameOptions}
+            showProject
+            projectOptions={safeProjects}
+            showDepartment
+            departmentOptions={departmentOptions}
+            showStatus
+            statusField="projectStatus"
+            statusLabel="Project Status"
+            statusOptions={['Active', 'Completed', 'Inactive']}
+            showPriority
+          />
 
-        const q = reportSearch.trim().toLowerCase();
-
-        return (
-          <div className="space-y-4">
-            <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
-              <div className="relative flex-1 min-w-[220px] max-w-sm">
-                <Icon name="search" className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={reportSearch}
-                  onChange={(e) => setReportSearch(e.target.value)}
-                  placeholder="Search TL, project, client, member..."
-                  className="w-full pl-9 pr-3.5 py-2 rounded-xl border border-slate-200 text-xs"
-                />
-              </div>
-              <select
-                value={reportSubFilter}
-                onChange={(e) => setReportSubFilter(e.target.value)}
-                className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-white"
-              >
-                <option value="ALL">All Project Statuses</option>
-                <option value="Active">Active</option>
-                <option value="Completed">Completed</option>
-                <option value="Inactive">Inactive</option>
-              </select>
+          {filteredTlGroups.length === 0 ? (
+            <div className="bg-white rounded-2xl p-10 border border-slate-200/80 text-center text-xs text-slate-400">
+              No Team Leader records match the selected filters.
             </div>
-
-            {tlEmployees.map((tl) => {
-              const tlAllProjects = safeProjects.filter(
-                (p) =>
-                  p.projectManagerId === tl.id ||
-                  safeText(p.projectManagerName).toLowerCase() === safeText(tl.name).toLowerCase()
+          ) : (
+            filteredTlGroups.map(({ tl, tlAllProjects, filteredTlProjects }) => {
+              const projIds = new Set(filteredTlProjects.map((p) => p.id));
+              const tlAllTasks = safeTasks.filter(
+                (t) =>
+                  projIds.has(t.projectId) &&
+                  (filters.taskStatus === 'ALL' || t.status === filters.taskStatus) &&
+                  (filters.priority === 'ALL' || t.priority === filters.priority)
               );
-
-              const filteredTlProjects = tlAllProjects.filter((proj) => {
-                if (reportSubFilter !== 'ALL' && proj.status !== reportSubFilter) return false;
-                const pTasks = safeTasks.filter((t) => t.projectId === proj.id);
-                const memberNames = Array.from(new Set(pTasks.map((t) => safeText(t.assigneeName)).filter(Boolean)));
-                if (!q) return true;
-                return (
-                  safeText(tl.name).toLowerCase().includes(q) ||
-                  safeText(proj.code).toLowerCase().includes(q) ||
-                  safeText(proj.name).toLowerCase().includes(q) ||
-                  safeText(proj.clientName).toLowerCase().includes(q) ||
-                  safeText(proj.domain).toLowerCase().includes(q) ||
-                  memberNames.some((n) => n.toLowerCase().includes(q))
-                );
-              });
-
-              if (q && filteredTlProjects.length === 0) return null;
-
-              const projIds = new Set(tlAllProjects.map((p) => p.id));
-              const tlAllTasks = safeTasks.filter((t) => projIds.has(t.projectId));
               const tlMemberNames = Array.from(
                 new Set([
                   ...tlAllTasks.map((t) => safeText(t.assigneeName)).filter(Boolean),
@@ -7219,9 +8231,9 @@ function ReportsView({
                   key={tl.id}
                   className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden"
                 >
-                  <div className="px-5 py-4 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white flex flex-wrap items-center justify-between gap-4">
-                    <div className="flex items-center gap-3.5 min-w-0">
-                      <div className="w-11 h-11 rounded-xl bg-indigo-500/30 border border-indigo-300/30 text-indigo-100 font-black text-sm flex items-center justify-center shrink-0">
+                  <div className="px-4 py-3.5 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-indigo-500/30 border border-indigo-300/30 text-indigo-100 font-black text-xs flex items-center justify-center shrink-0">
                         {getInitials(tl.name)}
                       </div>
                       <div className="min-w-0">
@@ -7229,36 +8241,41 @@ function ReportsView({
                           <span className="px-2 py-0.5 rounded-md bg-white/10 text-indigo-200 font-mono text-[10px] font-bold">
                             {safeText(tl.code || tl.id)}
                           </span>
-                          <span className="text-base font-black tracking-tight truncate">
+                          <span className="text-sm sm:text-[15px] font-black tracking-tight truncate">
                             {safeText(tl.name)}
                           </span>
-                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-extrabold">
+                          <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-extrabold">
                             Team Leader
                           </span>
                         </div>
-                        <div className="text-[11px] text-slate-300 mt-0.5 truncate">
+                        <div className="text-[10.5px] text-slate-300 mt-0.5 truncate">
                           {safeText(tl.department)} • {safeText(tl.email, '—')} • {safeText(tl.phone, '—')}
                         </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2.5 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <button
                         type="button"
                         onClick={() =>
                           setDrillPopup({
-                            title: `${safeText(tl.name)} — Managed Projects (${tlAllProjects.length})`,
-                            items: tlAllProjects.map((pr) => ({
+                            title: `${safeText(tl.name)} — Managed Projects (${filteredTlProjects.length})`,
+                            items: filteredTlProjects.map((pr) => ({
                               ...pr,
                               title: safeText(pr.name),
                               assigneeName: `${safeText(pr.clientName)} • ${safeText(pr.domain, '—')}`
                             }))
                           })
                         }
-                        className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-center cursor-pointer transition"
+                        className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-center cursor-pointer transition"
                       >
-                        <div className="text-[10px] font-bold text-slate-300">Managed Projects</div>
-                        <div className="text-sm font-black text-white mt-0.5">{tlAllProjects.length}</div>
+                        <div className="text-[9.5px] font-bold text-slate-300">Managed Projects</div>
+                        <div className="text-[13px] font-black text-white mt-0.5">
+                          {filteredTlProjects.length}
+                          {filteredTlProjects.length !== tlAllProjects.length && (
+                            <span className="text-[10px] text-slate-300 ml-1">/ {tlAllProjects.length}</span>
+                          )}
+                        </div>
                       </button>
 
                       <button
@@ -7279,15 +8296,15 @@ function ReportsView({
                             })
                           })
                         }
-                        className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-center cursor-pointer transition"
+                        className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-center cursor-pointer transition"
                       >
-                        <div className="text-[10px] font-bold text-slate-300">Team Members</div>
-                        <div className="text-sm font-black text-white mt-0.5">{tlMemberNames.length}</div>
+                        <div className="text-[9.5px] font-bold text-slate-300">Team Members</div>
+                        <div className="text-[13px] font-black text-white mt-0.5">{tlMemberNames.length}</div>
                       </button>
 
-                      <div className="px-3.5 py-2 rounded-xl bg-white/10 border border-white/10 text-center">
-                        <div className="text-[10px] font-bold text-slate-300">Delivery Rate</div>
-                        <div className="text-sm font-black text-emerald-300 mt-0.5">
+                      <div className="px-3 py-1.5 rounded-xl bg-white/10 border border-white/10 text-center">
+                        <div className="text-[9.5px] font-bold text-slate-300">Delivery Rate</div>
+                        <div className="text-[13px] font-black text-emerald-300 mt-0.5">
                           {deliveryPct}% ({closedCnt}/{tlAllTasks.length})
                         </div>
                       </div>
@@ -7295,18 +8312,18 @@ function ReportsView({
                   </div>
 
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
+                    <table className="w-full text-left text-[11.5px]">
                       <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-100">
                         <tr>
-                          <th className="px-4 py-3.5">Project &amp; Timeline</th>
-                          <th className="px-4 py-3.5">Client &amp; Domain</th>
-                          <th className="px-3 py-3.5">Project Status</th>
-                          <th className="px-4 py-3.5">Team Members Working On Project</th>
-                          <th className="px-3 py-3.5 text-center">Total Tasks</th>
-                          <th className="px-3 py-3.5 text-center">Active</th>
-                          <th className="px-3 py-3.5 text-center">Closed</th>
-                          <th className="px-4 py-3.5">SLA Hours (Exp / Done)</th>
-                          <th className="px-4 py-3.5">Progress</th>
+                          <th className="px-3.5 py-3">Project &amp; Timeline</th>
+                          <th className="px-3.5 py-3">Client &amp; Domain</th>
+                          <th className="px-3 py-3">Project Status</th>
+                          <th className="px-3.5 py-3">Team Members Working On Project</th>
+                          <th className="px-2.5 py-3 text-center">Total Tasks</th>
+                          <th className="px-2.5 py-3 text-center">Active</th>
+                          <th className="px-2.5 py-3 text-center">Closed</th>
+                          <th className="px-3.5 py-3">SLA Hours (Exp / Done)</th>
+                          <th className="px-3.5 py-3">Progress</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
@@ -7318,7 +8335,12 @@ function ReportsView({
                           </tr>
                         ) : (
                           filteredTlProjects.map((proj) => {
-                            const pTasks = safeTasks.filter((t) => t.projectId === proj.id);
+                            const pTasks = safeTasks.filter(
+                              (t) =>
+                                t.projectId === proj.id &&
+                                (filters.taskStatus === 'ALL' || t.status === filters.taskStatus) &&
+                                (filters.priority === 'ALL' || t.priority === filters.priority)
+                            );
                             const activeTasks = pTasks.filter((t) => t.status !== 'Close');
                             const closedTasks = pTasks.filter((t) => t.status === 'Close');
                             const expM = pTasks.reduce((s, t) => s + durationToMinutes(t.expectedTime), 0);
@@ -7340,7 +8362,7 @@ function ReportsView({
 
                             return (
                               <tr key={proj.id} className="hover:bg-slate-50/70 align-top">
-                                <td className="px-4 py-3.5 min-w-[180px]">
+                                <td className="px-4 py-3 min-w-[180px]">
                                   <div className="font-bold text-slate-900">
                                     <span className="font-mono text-indigo-600 mr-1.5">{safeText(proj.code)}</span>
                                     {safeText(proj.name)}
@@ -7350,18 +8372,18 @@ function ReportsView({
                                   </div>
                                 </td>
 
-                                <td className="px-4 py-3.5 min-w-[165px]">
+                                <td className="px-4 py-3 min-w-[165px]">
                                   <div className="font-bold text-slate-800">{safeText(proj.clientName, '—')}</div>
                                   <div className="text-[11px] text-slate-500 mt-0.5">
                                     {safeText(proj.domain, '—')} • {safeText(proj.country, '—')}
                                   </div>
                                 </td>
 
-                                <td className="px-3 py-3.5">
+                                <td className="px-3 py-3">
                                   <StatusBadge status={proj.status} />
                                 </td>
 
-                                <td className="px-4 py-3.5 min-w-[210px]">
+                                <td className="px-4 py-3 min-w-[200px]">
                                   {teamMembersDetail.length === 0 ? (
                                     <span className="text-[11px] text-slate-400">No members assigned</span>
                                   ) : (
@@ -7376,7 +8398,7 @@ function ReportsView({
                                               items: mem.tasks
                                             })
                                           }
-                                          className="inline-flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200/80 text-left transition cursor-pointer w-fit"
+                                          className="inline-flex items-center justify-between gap-2 px-2.5 py-1 rounded-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200/80 text-left transition cursor-pointer w-fit"
                                         >
                                           <span className="inline-flex items-center gap-2">
                                             <span className="w-5 h-5 rounded-full bg-indigo-600 text-white text-[9px] font-black flex items-center justify-center shrink-0">
@@ -7393,7 +8415,7 @@ function ReportsView({
                                   )}
                                 </td>
 
-                                <td className="px-3 py-3.5 text-center">
+                                <td className="px-3 py-3 text-center">
                                   <button
                                     type="button"
                                     onClick={() =>
@@ -7408,7 +8430,7 @@ function ReportsView({
                                   </button>
                                 </td>
 
-                                <td className="px-3 py-3.5 text-center">
+                                <td className="px-3 py-3 text-center">
                                   <button
                                     type="button"
                                     onClick={() =>
@@ -7423,7 +8445,7 @@ function ReportsView({
                                   </button>
                                 </td>
 
-                                <td className="px-3 py-3.5 text-center">
+                                <td className="px-3 py-3 text-center">
                                   <button
                                     type="button"
                                     onClick={() =>
@@ -7438,7 +8460,7 @@ function ReportsView({
                                   </button>
                                 </td>
 
-                                <td className="px-4 py-3.5 text-[11px] whitespace-nowrap">
+                                <td className="px-4 py-3 text-[11px] whitespace-nowrap">
                                   <div className="font-semibold text-slate-600">
                                     Exp: <span className="font-bold text-slate-900">{expM > 0 ? minutesToHHMM(expM) : '—'}</span>
                                   </div>
@@ -7458,7 +8480,7 @@ function ReportsView({
                                   </div>
                                 </td>
 
-                                <td className="px-4 py-3.5 min-w-[110px]">
+                                <td className="px-4 py-3 min-w-[110px]">
                                   <div className="text-[11px] font-extrabold text-slate-800 mb-1">{progPct}%</div>
                                   <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
                                     <div
@@ -7476,72 +8498,52 @@ function ReportsView({
                   </div>
                 </div>
               );
-            })}
-          </div>
-        );
-      })()}
+            })
+          )}
+        </div>
+      )}
 
-      {activeReport === 'manager_level' && canViewSubReport('report_manager_level', canViewManagerReport) && (() => {
-        const allManagers = safeEmployees.filter(
-          (emp) =>
-            safeText(emp.designation).toLowerCase().includes('manager') ||
-            safeEmployees.some((sub) => sub.managerId === emp.id)
-        );
+      {activeReport === 'manager_level' && canViewSubReport('report_manager_level', canViewManagerReport) && (
+        <div className="space-y-4">
+          <ReportFilterBar
+            filters={draftFilters}
+            isOpen={filtersOpen}
+            onToggleOpen={() => setFiltersOpen((o) => !o)}
+            onSearchChange={handleSearchChange}
+            onChange={handleFilterChange}
+            onDatePresetChange={handleDatePresetChange}
+            onApply={applyFilters}
+            onReset={resetFilters}
+            activeCount={activeFilterCount}
+            hasPendingChanges={hasPendingFilterChanges}
+            hasAnyValue={hasDraftValues}
+            resultLabel={`Showing ${filteredManagerGroups.length} Manager${filteredManagerGroups.length === 1 ? '' : 's'}`}
+            searchPlaceholder="Search Manager, Team Leader, Project, Member..."
+            showDateRange
+            showManager
+            managerOptions={Array.from(new Set(managerEmployeeList.map((m) => safeText(m.name)).filter(Boolean))).sort()}
+            showEmployee
+            employeeLabel="Team Leader"
+            employeeOptions={tlNameOptions}
+            showProject
+            projectOptions={safeProjects}
+            showDepartment
+            departmentOptions={departmentOptions}
+            showStatus
+            statusField="projectStatus"
+            statusLabel="Project Status"
+            statusOptions={['Active', 'Completed', 'Inactive']}
+          />
 
-        const scopedManagers = isManager
-          ? allManagers.filter(
-              (m) =>
-                m.id === currentUser?.employeeId ||
-                safeText(m.name).toLowerCase() === safeText(currentUser?.fullName).toLowerCase()
-            )
-          : allManagers;
-
-        const q = reportSearch.trim().toLowerCase();
-
-        return (
-          <div className="space-y-5">
-            <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
-              <div className="relative flex-1 min-w-[220px] max-w-sm">
-                <Icon name="search" className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={reportSearch}
-                  onChange={(e) => setReportSearch(e.target.value)}
-                  placeholder="Search Manager, Team Leader, Project, Member..."
-                  className="w-full pl-9 pr-3.5 py-2 rounded-xl border border-slate-200 text-xs"
-                />
-              </div>
-              <select
-                value={reportSubFilter}
-                onChange={(e) => setReportSubFilter(e.target.value)}
-                className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-white"
-              >
-                <option value="ALL">All Project Statuses</option>
-                <option value="Active">Active</option>
-                <option value="Completed">Completed</option>
-                <option value="Inactive">Inactive</option>
-              </select>
+          {filteredManagerGroups.length === 0 ? (
+            <div className="bg-white rounded-2xl p-10 border border-slate-200/80 text-center text-xs text-slate-400">
+              No Manager Level records match the selected filters.
             </div>
-
-            {scopedManagers.map((mgr) => {
-              const tlsUnderMgr = safeEmployees.filter(
-                (emp) =>
-                  emp.managerId === mgr.id ||
-                  safeText(emp.managerName).toLowerCase() === safeText(mgr.name).toLowerCase()
-              );
-
-              const tlIds = new Set(tlsUnderMgr.map((t) => t.id));
-              const tlNames = new Set(tlsUnderMgr.map((t) => safeText(t.name).toLowerCase()));
-
-              const mgrProjects = safeProjects.filter(
-                (p) =>
-                  tlIds.has(p.projectManagerId) ||
-                  tlNames.has(safeText(p.projectManagerName).toLowerCase())
-              );
-
+          ) : (
+            filteredManagerGroups.map(({ mgr, tlsUnderMgr, mgrProjects, filteredTls }) => {
               const mgrProjIds = new Set(mgrProjects.map((p) => p.id));
               const mgrTasks = safeTasks.filter((t) => mgrProjIds.has(t.projectId));
-
+              const tlIds = new Set(tlsUnderMgr.map((t) => t.id));
               const totalMembersUnderMgr = Array.from(
                 new Set([
                   ...mgrTasks.map((t) => safeText(t.assigneeName)).filter(Boolean),
@@ -7557,48 +8559,14 @@ function ReportsView({
                 ])
               );
 
-              const filteredTls = tlsUnderMgr.filter((tl) => {
-                const tlProjects = safeProjects.filter(
-                  (p) =>
-                    p.projectManagerId === tl.id ||
-                    safeText(p.projectManagerName).toLowerCase() === safeText(tl.name).toLowerCase()
-                );
-                const statusMatchedProjects =
-                  reportSubFilter === 'ALL'
-                    ? tlProjects
-                    : tlProjects.filter((p) => p.status === reportSubFilter);
-
-                if (reportSubFilter !== 'ALL' && statusMatchedProjects.length === 0) return false;
-                if (!q) return true;
-
-                const tlProjIds = new Set(tlProjects.map((p) => p.id));
-                const tlTasks = safeTasks.filter((t) => tlProjIds.has(t.projectId));
-                const members = Array.from(new Set(tlTasks.map((t) => safeText(t.assigneeName)).filter(Boolean)));
-
-                return (
-                  safeText(mgr.name).toLowerCase().includes(q) ||
-                  safeText(tl.name).toLowerCase().includes(q) ||
-                  safeText(tl.department).toLowerCase().includes(q) ||
-                  tlProjects.some(
-                    (p) =>
-                      safeText(p.code).toLowerCase().includes(q) ||
-                      safeText(p.name).toLowerCase().includes(q) ||
-                      safeText(p.clientName).toLowerCase().includes(q)
-                  ) ||
-                  members.some((m) => m.toLowerCase().includes(q))
-                );
-              });
-
-              if (q && filteredTls.length === 0) return null;
-
               return (
                 <div
                   key={mgr.id}
                   className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden"
                 >
-                  <div className="px-5 py-4 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white flex flex-wrap items-center justify-between gap-4">
-                    <div className="flex items-center gap-3.5 min-w-0">
-                      <div className="w-11 h-11 rounded-xl bg-amber-500/25 border border-amber-300/40 text-amber-200 font-black text-sm flex items-center justify-center shrink-0">
+                  <div className="px-4 py-3.5 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-amber-500/25 border border-amber-300/40 text-amber-200 font-black text-xs flex items-center justify-center shrink-0">
                         {getInitials(mgr.name)}
                       </div>
                       <div className="min-w-0">
@@ -7606,26 +8574,26 @@ function ReportsView({
                           <span className="px-2 py-0.5 rounded-md bg-white/10 text-amber-200 font-mono text-[10px] font-bold">
                             {safeText(mgr.code || mgr.id)}
                           </span>
-                          <span className="text-base font-black tracking-tight truncate">
+                          <span className="text-sm sm:text-[15px] font-black tracking-tight truncate">
                             {safeText(mgr.name)}
                           </span>
-                          <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/30 text-[10px] font-extrabold">
+                          <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/30 text-[10px] font-extrabold">
                             {safeText(mgr.designation, 'Manager')}
                           </span>
                         </div>
-                        <div className="text-[11px] text-slate-300 mt-0.5 truncate">
+                        <div className="text-[10.5px] text-slate-300 mt-0.5 truncate">
                           {safeText(mgr.department)} • {safeText(mgr.email, '—')} • {safeText(mgr.phone, '—')}
                         </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2.5 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <button
                         type="button"
                         onClick={() =>
                           setDrillPopup({
-                            title: `${safeText(mgr.name)} — Team Leaders (${tlsUnderMgr.length})`,
-                            items: tlsUnderMgr.map((tl) => ({
+                            title: `${safeText(mgr.name)} — Team Leaders (${filteredTls.length})`,
+                            items: filteredTls.map((tl) => ({
                               id: tl.id,
                               code: tl.code || tl.id,
                               title: safeText(tl.name),
@@ -7634,10 +8602,10 @@ function ReportsView({
                             }))
                           })
                         }
-                        className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-center cursor-pointer transition"
+                        className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-center cursor-pointer transition"
                       >
-                        <div className="text-[10px] font-bold text-slate-300">Team Leaders</div>
-                        <div className="text-sm font-black text-amber-300 mt-0.5">{tlsUnderMgr.length}</div>
+                        <div className="text-[9.5px] font-bold text-slate-300">Team Leaders</div>
+                        <div className="text-[13px] font-black text-amber-300 mt-0.5">{filteredTls.length}</div>
                       </button>
 
                       <button
@@ -7652,10 +8620,10 @@ function ReportsView({
                             }))
                           })
                         }
-                        className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-center cursor-pointer transition"
+                        className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-center cursor-pointer transition"
                       >
-                        <div className="text-[10px] font-bold text-slate-300">Total Projects</div>
-                        <div className="text-sm font-black text-white mt-0.5">{mgrProjects.length}</div>
+                        <div className="text-[9.5px] font-bold text-slate-300">Total Projects</div>
+                        <div className="text-[13px] font-black text-white mt-0.5">{mgrProjects.length}</div>
                       </button>
 
                       <button
@@ -7676,23 +8644,23 @@ function ReportsView({
                             })
                           })
                         }
-                        className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-center cursor-pointer transition"
+                        className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-center cursor-pointer transition"
                       >
-                        <div className="text-[10px] font-bold text-slate-300">Team Members</div>
-                        <div className="text-sm font-black text-emerald-300 mt-0.5">{totalMembersUnderMgr.length}</div>
+                        <div className="text-[9.5px] font-bold text-slate-300">Team Members</div>
+                        <div className="text-[13px] font-black text-emerald-300 mt-0.5">{totalMembersUnderMgr.length}</div>
                       </button>
                     </div>
                   </div>
 
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
+                    <table className="w-full text-left text-[11.5px]">
                       <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-100">
                         <tr>
-                          <th className="px-4 py-3.5">Team Leader</th>
-                          <th className="px-3 py-3.5 text-center">Projects Count</th>
-                          <th className="px-4 py-3.5">Projects Under Team Leader</th>
-                          <th className="px-4 py-3.5">Members Working Under TL</th>
-                          <th className="px-3 py-3.5 text-center">Total Tasks</th>
+                          <th className="px-3.5 py-3">Team Leader</th>
+                          <th className="px-2.5 py-3 text-center">Projects Count</th>
+                          <th className="px-3.5 py-3">Projects Under Team Leader</th>
+                          <th className="px-3.5 py-3">Members Working Under TL</th>
+                          <th className="px-2.5 py-3 text-center">Total Tasks</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
@@ -7708,7 +8676,10 @@ function ReportsView({
                               (p) =>
                                 (p.projectManagerId === tl.id ||
                                   safeText(p.projectManagerName).toLowerCase() === safeText(tl.name).toLowerCase()) &&
-                                (reportSubFilter === 'ALL' || p.status === reportSubFilter)
+                                (filters.projectId === 'ALL' || p.id === filters.projectId) &&
+                                (filters.department === 'ALL' || safeText(p.department) === filters.department) &&
+                                (filters.projectStatus === 'ALL' || p.status === filters.projectStatus) &&
+                                isSpanInRange(p.startDate, p.endDate, filters.fromDate, filters.toDate)
                             );
                             const tlProjIds = new Set(tlProjects.map((p) => p.id));
                             const tlTasks = safeTasks.filter((t) => tlProjIds.has(t.projectId));
@@ -7730,15 +8701,13 @@ function ReportsView({
 
                             return (
                               <tr key={tl.id} className="hover:bg-slate-50/70 align-top">
-                                <td className="px-4 py-3.5 min-w-[190px]">
+                                <td className="px-4 py-3 min-w-[180px]">
                                   <div className="flex items-center gap-2.5">
                                     <span className="w-7 h-7 rounded-lg bg-indigo-600 text-white text-[10px] font-black flex items-center justify-center shrink-0">
                                       {getInitials(tl.name)}
                                     </span>
                                     <div>
-                                      <div className="font-bold text-slate-900">
-                                        {safeText(tl.name)}
-                                      </div>
+                                      <div className="font-bold text-slate-900">{safeText(tl.name)}</div>
                                       <div className="text-[11px] text-slate-500">
                                         {safeText(tl.code || tl.id)} • {safeText(tl.department)}
                                       </div>
@@ -7746,7 +8715,7 @@ function ReportsView({
                                   </div>
                                 </td>
 
-                                <td className="px-3 py-3.5 text-center">
+                                <td className="px-3 py-3 text-center">
                                   <button
                                     type="button"
                                     onClick={() =>
@@ -7765,7 +8734,7 @@ function ReportsView({
                                   </button>
                                 </td>
 
-                                <td className="px-4 py-3.5 min-w-[240px]">
+                                <td className="px-4 py-3 min-w-[230px]">
                                   {tlProjects.length === 0 ? (
                                     <span className="text-[11px] text-slate-400">No projects assigned</span>
                                   ) : (
@@ -7791,7 +8760,7 @@ function ReportsView({
                                   )}
                                 </td>
 
-                                <td className="px-4 py-3.5 min-w-[220px]">
+                                <td className="px-4 py-3 min-w-[210px]">
                                   {memberNames.length === 0 ? (
                                     <span className="text-[11px] text-slate-400">No members assigned</span>
                                   ) : (
@@ -7824,7 +8793,7 @@ function ReportsView({
                                   )}
                                 </td>
 
-                                <td className="px-3 py-3.5 text-center">
+                                <td className="px-3 py-3 text-center">
                                   <button
                                     type="button"
                                     onClick={() =>
@@ -7847,107 +8816,24 @@ function ReportsView({
                   </div>
                 </div>
               );
-            })}
-          </div>
-        );
-      })()}
+            })
+          )}
+        </div>
+      )}
 
       {activeReport === 'employees' && (() => {
-        const empMetrics = safeEmployees.map((emp) => {
-          const eTasks = safeTasks.filter(
-            (t) =>
-              t.assigneeId === emp.id ||
-              safeText(t.assigneeName).toLowerCase() === safeText(emp.name).toLowerCase()
-          );
-          const assignedOpen = eTasks.filter((t) => ['Assigned', 'Open'].includes(t.status));
-          const processing = eTasks.filter((t) => t.status === 'Processing');
-          const solution = eTasks.filter((t) => t.status === 'Solution Provided');
-          const closed = eTasks.filter((t) => t.status === 'Close');
-          const completedTasks = [...solution, ...closed];
-          const highPriority = eTasks.filter((t) => t.priority === 'High');
-          const eEmergency = safeEmergency.filter(
-            (emg) =>
-              emg.employeeId === emp.id ||
-              safeText(emg.employeeName).toLowerCase() === safeText(emp.name).toLowerCase()
-          );
-
-          const expectedMins = eTasks.reduce((sum, t) => sum + durationToMinutes(t.expectedTime), 0);
-          const workDoneMins = eTasks.reduce((sum, t) => sum + durationToMinutes(t.workDoneTime), 0);
-          const completedExpectedMins = completedTasks.reduce(
-            (sum, t) => sum + durationToMinutes(t.expectedTime),
-            0
-          );
-          const isOvertime = completedExpectedMins > 0 && workDoneMins > completedExpectedMins;
-          const completionPct =
-            eTasks.length > 0
-              ? Math.round(((closed.length + solution.length * 0.8) / eTasks.length) * 100)
-              : 0;
-
-          let slaStatus = 'No Logged Work';
-          if (workDoneMins > 0) {
-            slaStatus = isOvertime ? 'Overtime' : 'On-Time SLA';
-          } else if (eTasks.length > 0) {
-            slaStatus = 'In Pipeline';
-          }
-
-          const empReschedules = allRescheduleRecords.filter(
-            (r) =>
-              r.employeeId === emp.id ||
-              safeText(r.employeeName).toLowerCase() === safeText(emp.name).toLowerCase()
-          );
-          const rescheduledByTask = new Map();
-          empReschedules.forEach((rec) => {
-            const key = rec.taskCode || rec.taskId;
-            if (!rescheduledByTask.has(key)) {
-              rescheduledByTask.set(key, {
-                taskCode: rec.taskCode,
-                taskTitle: rec.taskTitle,
-                projectName: rec.projectName,
-                currentStatus: rec.currentStatus,
-                records: []
-              });
-            }
-            rescheduledByTask.get(key).records.push(rec);
-          });
-          const rescheduledTaskGroups = Array.from(rescheduledByTask.values());
-          const rescheduledTaskCount = rescheduledTaskGroups.length;
-          const totalRescheduleCount = empReschedules.length;
-          const totalAddedRescheduleMins = empReschedules.reduce(
-            (sum, r) => sum + durationToMinutes(r.additionalTime),
-            0
-          );
-
-          return {
-            emp,
-            eTasks,
-            assignedOpen,
-            processing,
-            solution,
-            closed,
-            highPriority,
-            eEmergency,
-            expectedMins,
-            workDoneMins,
-            isOvertime,
-            completionPct,
-            slaStatus,
-            empReschedules,
-            rescheduledTaskGroups,
-            rescheduledTaskCount,
-            totalRescheduleCount,
-            totalAddedRescheduleMins
-          };
-        });
-
-        const totalExpectedAll = empMetrics.reduce((s, m) => s + m.expectedMins, 0);
-        const totalWorkDoneAll = empMetrics.reduce((s, m) => s + m.workDoneMins, 0);
-        const totalRescheduledTasksAll = empMetrics.reduce((s, m) => s + m.rescheduledTaskCount, 0);
-        const totalRescheduleEventsAll = empMetrics.reduce((s, m) => s + m.totalRescheduleCount, 0);
+        const totalExpectedAll = filteredEmployeeMetrics.reduce((s, m) => s + m.expectedMins, 0);
+        const totalWorkDoneAll = filteredEmployeeMetrics.reduce((s, m) => s + m.workDoneMins, 0);
+        const totalRescheduledTasksAll = filteredEmployeeMetrics.reduce((s, m) => s + m.rescheduledTaskCount, 0);
+        const totalRescheduleEventsAll = filteredEmployeeMetrics.reduce((s, m) => s + m.totalRescheduleCount, 0);
         const avgCompletion =
-          empMetrics.length > 0
-            ? Math.round(empMetrics.reduce((s, m) => s + m.completionPct, 0) / empMetrics.length)
+          filteredEmployeeMetrics.length > 0
+            ? Math.round(
+                filteredEmployeeMetrics.reduce((s, m) => s + m.completionPct, 0) /
+                  filteredEmployeeMetrics.length
+              )
             : 0;
-        const topPerformer = [...empMetrics].sort(
+        const topPerformer = [...filteredEmployeeMetrics].sort(
           (a, b) =>
             b.closed.length + b.solution.length - (a.closed.length + a.solution.length) ||
             b.completionPct - a.completionPct
@@ -7955,138 +8841,174 @@ function ReportsView({
 
         return (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3.5">
-              <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
-                <div className="text-[11px] font-bold text-slate-500">Total Expected Time</div>
-                <div className="text-lg font-black text-indigo-600 mt-1">
+            <ReportFilterBar
+              filters={draftFilters}
+              isOpen={filtersOpen}
+              onToggleOpen={() => setFiltersOpen((o) => !o)}
+              onSearchChange={handleSearchChange}
+              onChange={handleFilterChange}
+              onDatePresetChange={handleDatePresetChange}
+              onApply={applyFilters}
+              onReset={resetFilters}
+              activeCount={activeFilterCount}
+              hasPendingChanges={hasPendingFilterChanges}
+              hasAnyValue={hasDraftValues}
+              resultLabel={`Showing ${filteredEmployeeMetrics.length} of ${safeEmployees.length} staff`}
+              searchPlaceholder="Search employee, code, designation, department..."
+              showDateRange
+              showEmployee
+              employeeOptions={employeeNameOptions}
+              showProject
+              projectOptions={safeProjects}
+              showDepartment
+              departmentOptions={departmentOptions}
+              showStatus
+              statusField="taskStatus"
+              statusLabel="Task Status"
+              statusOptions={['Assigned', 'Open', 'Processing', 'Solution Provided', 'Close']}
+              showPriority
+            />
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+              <div className="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-xs">
+                <div className="text-[10.5px] font-bold text-slate-500">Total Expected Time</div>
+                <div className="text-base sm:text-[17px] font-black text-indigo-600 mt-1">
                   {totalExpectedAll > 0 ? formatDurationLabel(minutesToHHMM(totalExpectedAll)) : '—'}
                 </div>
               </div>
-              <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
-                <div className="text-[11px] font-bold text-slate-500">Total Work Done Time</div>
-                <div className="text-lg font-black text-emerald-600 mt-1">
+              <div className="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-xs">
+                <div className="text-[10.5px] font-bold text-slate-500">Total Work Done Time</div>
+                <div className="text-base sm:text-[17px] font-black text-emerald-600 mt-1">
                   {totalWorkDoneAll > 0 ? formatDurationLabel(minutesToHHMM(totalWorkDoneAll)) : '—'}
                 </div>
               </div>
-              <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
-                <div className="text-[11px] font-bold text-slate-500">Avg Productivity Score</div>
-                <div className="text-lg font-black text-slate-900 mt-1">{avgCompletion}%</div>
+              <div className="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-xs">
+                <div className="text-[10.5px] font-bold text-slate-500">Avg Productivity Score</div>
+                <div className="text-base sm:text-[17px] font-black text-slate-900 mt-1">{avgCompletion}%</div>
               </div>
-              <div className="bg-sky-50/70 rounded-2xl p-4 border border-sky-200 shadow-xs">
-                <div className="text-[11px] font-bold text-sky-700">Rescheduled Tasks</div>
-                <div className="text-lg font-black text-slate-900 mt-1">
+              <div className="bg-sky-50/70 rounded-2xl p-3.5 border border-sky-200 shadow-xs">
+                <div className="text-[10.5px] font-bold text-sky-700">Rescheduled Tasks</div>
+                <div className="text-base sm:text-[17px] font-black text-slate-900 mt-1">
                   {totalRescheduledTasksAll}
-                  <span className="text-[11px] font-bold text-sky-700 ml-1.5">
+                  <span className="text-[10.5px] font-bold text-sky-700 ml-1.5">
                     ({totalRescheduleEventsAll}x)
                   </span>
                 </div>
               </div>
-              <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
-                <div className="text-[11px] font-bold text-slate-500">Top Contributor</div>
-                <div className="text-sm font-black text-amber-600 mt-1 truncate">
+              <div className="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-xs">
+                <div className="text-[10.5px] font-bold text-slate-500">Top Contributor</div>
+                <div className="text-[13px] font-black text-amber-600 mt-1 truncate">
                   {topPerformer ? safeText(topPerformer.emp.name) : '—'}
                 </div>
               </div>
             </div>
 
             <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-left text-[11.5px]">
                 <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-100">
                   <tr>
-                    <th className="px-4 py-3.5">Employee &amp; Role</th>
-                    <th className="px-3 py-3.5 text-center">Total</th>
-                    <th className="px-3 py-3.5 text-center">Assigned / Open</th>
-                    <th className="px-3 py-3.5 text-center">Processing</th>
-                    <th className="px-3 py-3.5 text-center">Solution</th>
-                    <th className="px-3 py-3.5 text-center">Closed</th>
-                    <th className="px-3 py-3.5 text-center">Rescheduled</th>
-                    <th className="px-4 py-3.5">Exp vs Work Done</th>
-                    <th className="px-4 py-3.5">Productivity</th>
-                    <th className="px-4 py-3.5">SLA Status</th>
+                    <th className="px-3.5 py-3">Employee &amp; Role</th>
+                    <th className="px-2.5 py-3 text-center">Total</th>
+                    <th className="px-2.5 py-3 text-center">Assigned / Open</th>
+                    <th className="px-2.5 py-3 text-center">Processing</th>
+                    <th className="px-2.5 py-3 text-center">Solution</th>
+                    <th className="px-2.5 py-3 text-center">Closed</th>
+                    <th className="px-2.5 py-3 text-center">Rescheduled</th>
+                    <th className="px-3.5 py-3">Exp vs Work Done</th>
+                    <th className="px-3.5 py-3">Productivity</th>
+                    <th className="px-3.5 py-3">SLA Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {empMetrics.map((m) => {
-                    const {
-                      emp,
-                      eTasks,
-                      assignedOpen,
-                      processing,
-                      solution,
-                      closed,
-                      expectedMins,
-                      workDoneMins,
-                      isOvertime,
-                      completionPct,
-                      slaStatus,
-                      rescheduledTaskGroups,
-                      rescheduledTaskCount,
-                      totalRescheduleCount,
-                      totalAddedRescheduleMins
-                    } = m;
-                    return (
-                      <tr key={emp.id} className={rescheduledTaskCount > 0 ? 'bg-sky-50/70' : 'hover:bg-slate-50/70'}>
-                        <td className="px-4 py-3.5">
-                          <div className="font-bold text-slate-900">{safeText(emp.name)}</div>
-                          <div className="text-[11px] text-slate-500">{safeText(emp.designation)} • {safeText(emp.department)}</div>
-                        </td>
-                        <td className="px-3 py-3.5 text-center font-extrabold">{eTasks.length}</td>
-                        <td className="px-3 py-3.5 text-center font-bold">{assignedOpen.length}</td>
-                        <td className="px-3 py-3.5 text-center font-bold text-indigo-700">{processing.length}</td>
-                        <td className="px-3 py-3.5 text-center font-bold text-amber-700">{solution.length}</td>
-                        <td className="px-3 py-3.5 text-center font-bold text-emerald-700">{closed.length}</td>
-                        <td className="px-3 py-3.5 text-center">
-                          {rescheduledTaskCount > 0 ? (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setEmpReschPopup({
-                                  empName: emp.name,
-                                  designation: emp.designation,
-                                  groups: rescheduledTaskGroups,
-                                  totalReschedules: totalRescheduleCount,
-                                  totalExtraMins: totalAddedRescheduleMins
-                                })
-                              }
-                              className="inline-flex flex-col items-center px-2.5 py-1 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-extrabold cursor-pointer"
-                            >
-                              <span>{rescheduledTaskCount} Task{rescheduledTaskCount === 1 ? '' : 's'} ({totalRescheduleCount}x)</span>
-                              <span className="font-mono text-sky-700">
-                                +{minutesToHHMM(totalAddedRescheduleMins)}
+                  {filteredEmployeeMetrics.length === 0 ? (
+                    <tr>
+                      <td colSpan={10} className="px-5 py-8 text-center text-slate-400">
+                        No employee productivity records match the selected filters.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredEmployeeMetrics.map((m) => {
+                      const {
+                        emp,
+                        eTasks,
+                        assignedOpen,
+                        processing,
+                        solution,
+                        closed,
+                        expectedMins,
+                        workDoneMins,
+                        isOvertime,
+                        completionPct,
+                        slaStatus,
+                        rescheduledTaskGroups,
+                        rescheduledTaskCount,
+                        totalRescheduleCount,
+                        totalAddedRescheduleMins
+                      } = m;
+                      return (
+                        <tr key={emp.id} className={rescheduledTaskCount > 0 ? 'bg-sky-50/70' : 'hover:bg-slate-50/70'}>
+                          <td className="px-4 py-3">
+                            <div className="font-bold text-slate-900">{safeText(emp.name)}</div>
+                            <div className="text-[11px] text-slate-500">{safeText(emp.designation)} • {safeText(emp.department)}</div>
+                          </td>
+                          <td className="px-3 py-3 text-center font-extrabold">{eTasks.length}</td>
+                          <td className="px-3 py-3 text-center font-bold">{assignedOpen.length}</td>
+                          <td className="px-3 py-3 text-center font-bold text-indigo-700">{processing.length}</td>
+                          <td className="px-3 py-3 text-center font-bold text-amber-700">{solution.length}</td>
+                          <td className="px-3 py-3 text-center font-bold text-emerald-700">{closed.length}</td>
+                          <td className="px-3 py-3 text-center">
+                            {rescheduledTaskCount > 0 ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setEmpReschPopup({
+                                    empName: emp.name,
+                                    designation: emp.designation,
+                                    groups: rescheduledTaskGroups,
+                                    totalReschedules: totalRescheduleCount,
+                                    totalExtraMins: totalAddedRescheduleMins
+                                  })
+                                }
+                                className="inline-flex flex-col items-center px-2.5 py-1 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-extrabold cursor-pointer"
+                              >
+                                <span>{rescheduledTaskCount} Task{rescheduledTaskCount === 1 ? '' : 's'} ({totalRescheduleCount}x)</span>
+                                <span className="font-mono text-sky-700">
+                                  +{minutesToHHMM(totalAddedRescheduleMins)}
+                                </span>
+                              </button>
+                            ) : (
+                              <span className="text-slate-400 font-bold">0</span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-[11px]">
+                            <div>Exp: <span className="font-bold">{expectedMins > 0 ? minutesToHHMM(expectedMins) : '0:00'}</span></div>
+                            <div>
+                              Done:{' '}
+                              <span className={`font-extrabold ${workDoneMins === 0 ? 'text-slate-400' : isOvertime ? 'text-rose-600' : 'text-emerald-600'}`}>
+                                {workDoneMins > 0 ? minutesToHHMM(workDoneMins) : '—'}
                               </span>
-                            </button>
-                          ) : (
-                            <span className="text-slate-400 font-bold">0</span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3.5 text-[11px]">
-                          <div>Exp: <span className="font-bold">{expectedMins > 0 ? minutesToHHMM(expectedMins) : '0:00'}</span></div>
-                          <div>
-                            Done:{' '}
-                            <span className={`font-extrabold ${workDoneMins === 0 ? 'text-slate-400' : isOvertime ? 'text-rose-600' : 'text-emerald-600'}`}>
-                              {workDoneMins > 0 ? minutesToHHMM(workDoneMins) : '—'}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 min-w-[115px]">
+                            <div className="text-[11px] font-extrabold mb-1">{completionPct}%</div>
+                            <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+                              <div style={{ width: `${completionPct}%` }} className="h-full rounded-full bg-emerald-500" />
+                            </div>
+                          </td>
+                          <td className="px-4 py-3">
+                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-700">
+                              {safeText(slaStatus)}
                             </span>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3.5 min-w-[115px]">
-                          <div className="text-[11px] font-extrabold mb-1">{completionPct}%</div>
-                          <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-                            <div style={{ width: `${completionPct}%` }} className="h-full rounded-full bg-emerald-500" />
-                          </div>
-                        </td>
-                        <td className="px-4 py-3.5">
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-700">
-                            {safeText(slaStatus)}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
                 </tbody>
               </table>
             </div>
 
-            <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs space-y-4">
+            <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
                 <div>
                   <h3 className="text-sm font-extrabold text-slate-900">
@@ -8101,13 +9023,13 @@ function ReportsView({
                 </span>
               </div>
 
-              {empMetrics.filter((m) => m.rescheduledTaskCount > 0).length === 0 ? (
+              {filteredEmployeeMetrics.filter((m) => m.rescheduledTaskCount > 0).length === 0 ? (
                 <div className="py-6 text-center text-xs text-slate-400">
-                  No tasks have been rescheduled for any employee yet.
+                  No rescheduled tasks match the selected filters.
                 </div>
               ) : (
                 <div className="space-y-4">
-                  {empMetrics
+                  {filteredEmployeeMetrics
                     .filter((m) => m.rescheduledTaskCount > 0)
                     .map((m) => (
                       <div
@@ -8275,83 +9197,128 @@ function ReportsView({
       })()}
 
       {activeReport === 'tasks' && (
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-100">
-              <tr>
-                <th className="px-5 py-3.5">Task Code</th>
-                <th className="px-5 py-3.5">Title</th>
-                <th className="px-5 py-3.5">Assignee</th>
-                <th className="px-5 py-3.5">Expected</th>
-                <th className="px-5 py-3.5">Work Done</th>
-                <th className="px-5 py-3.5">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {safeTasks.map((t) => {
-                const expMins = durationToMinutes(t.expectedTime);
-                const doneMins = durationToMinutes(t.workDoneTime);
-                const isOvertime = expMins > 0 && doneMins > expMins;
-                const wasRescheduled = Boolean(t.isRescheduled || t.approvalStatus === 'Rescheduled' || t.additionalTime);
-                return (
-                  <tr key={t.id} className={wasRescheduled ? 'bg-sky-50/70' : undefined}>
-                    <td className="px-5 py-3.5 font-mono font-bold text-indigo-600">{safeText(t.code)}</td>
-                    <td className="px-5 py-3.5 font-bold text-slate-900">
-                      <div>{safeText(t.title)}</div>
-                      {wasRescheduled && (
-                        <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-extrabold">
-                            Rescheduled{t.additionalTime ? ` (+${t.additionalTime})` : ''}
-                          </span>
-                          {t.rescheduledOn && (
-                            <span className="text-[10px] font-semibold text-slate-500">
-                              On: {safeText(t.rescheduledOn)}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-5 py-3.5 text-slate-700">{safeText(t.assigneeName)}</td>
-                    <td className="px-5 py-3.5">
-                      <div>{formatDurationLabel(t.expectedTime)}</div>
-                      {wasRescheduled && t.updatedDeadlineAt && (
-                        <div className="text-[10px] font-semibold text-sky-700 mt-0.5">
-                          Deadline: {safeText(t.updatedDeadlineAt)}
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-5 py-3.5 font-bold">
-                      {t.workDoneTime ? (
-                        <span className={isOvertime ? 'text-rose-600' : 'text-emerald-600'}>
-                          {formatDurationLabel(t.workDoneTime)}
-                        </span>
-                      ) : (
-                        <span className="text-slate-400">—</span>
-                      )}
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <StatusBadge status={t.status} />
-                        {t.approvalStatus && (
-                          <StatusBadge status={t.approvalStatus} />
-                        )}
-                      </div>
+        <div className="space-y-4">
+          <ReportFilterBar
+            filters={draftFilters}
+            isOpen={filtersOpen}
+            onToggleOpen={() => setFiltersOpen((o) => !o)}
+            onSearchChange={handleSearchChange}
+            onChange={handleFilterChange}
+            onDatePresetChange={handleDatePresetChange}
+            onApply={applyFilters}
+            onReset={resetFilters}
+            activeCount={activeFilterCount}
+            hasPendingChanges={hasPendingFilterChanges}
+            hasAnyValue={hasDraftValues}
+            resultLabel={`Showing ${filteredTasksReport.length} of ${safeTasks.length} tasks`}
+            searchPlaceholder="Search task code, title, assignee, project..."
+            showDateRange
+            showEmployee
+            employeeOptions={employeeNameOptions}
+            showProject
+            projectOptions={safeProjects}
+            showDepartment
+            departmentOptions={departmentOptions}
+            showStatus
+            statusField="taskStatus"
+            statusLabel="Task Status"
+            statusOptions={['Assigned', 'Open', 'Processing', 'Solution Provided', 'Close']}
+            showPriority
+          />
+
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-x-auto">
+            <table className="w-full text-left text-[11.5px]">
+              <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-100">
+                <tr>
+                  <th className="px-4 py-3">Task Code</th>
+                  <th className="px-4 py-3">Title &amp; Project</th>
+                  <th className="px-4 py-3">Assignee</th>
+                  <th className="px-4 py-3">Priority</th>
+                  <th className="px-4 py-3">Expected</th>
+                  <th className="px-4 py-3">Work Done</th>
+                  <th className="px-4 py-3">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredTasksReport.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="px-5 py-10 text-center text-slate-400">
+                      No tasks match the selected filters.
                     </td>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                ) : (
+                  filteredTasksReport.map((t) => {
+                    const proj = safeProjects.find((p) => p.id === t.projectId);
+                    const expMins = durationToMinutes(t.expectedTime);
+                    const doneMins = durationToMinutes(t.workDoneTime);
+                    const isOvertime = expMins > 0 && doneMins > expMins;
+                    const wasRescheduled = Boolean(t.isRescheduled || t.approvalStatus === 'Rescheduled' || t.additionalTime);
+                    return (
+                      <tr key={t.id} className={wasRescheduled ? 'bg-sky-50/70' : 'hover:bg-slate-50/70'}>
+                        <td className="px-4 py-3 font-mono font-bold text-indigo-600 whitespace-nowrap">{safeText(t.code)}</td>
+                        <td className="px-4 py-3 font-bold text-slate-900">
+                          <div>{safeText(t.title)}</div>
+                          <div className="text-[10.5px] font-semibold text-slate-500 mt-0.5">
+                            {proj ? `${safeText(proj.code)} • ${safeText(proj.name)}` : safeText(t.projectId)}
+                            {resolveTaskDepartment(t) ? ` • ${resolveTaskDepartment(t)}` : ''}
+                          </div>
+                          {wasRescheduled && (
+                            <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 text-[10px] font-extrabold">
+                                Rescheduled{t.additionalTime ? ` (+${t.additionalTime})` : ''}
+                              </span>
+                              {t.rescheduledOn && (
+                                <span className="text-[10px] font-semibold text-slate-500">
+                                  On: {safeText(t.rescheduledOn)}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-slate-700 whitespace-nowrap">{safeText(t.assigneeName)}</td>
+                        <td className="px-4 py-3">
+                          <PriorityBadge priority={t.priority} />
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <div>{formatDurationLabel(t.expectedTime)}</div>
+                          {wasRescheduled && t.updatedDeadlineAt && (
+                            <div className="text-[10px] font-semibold text-sky-700 mt-0.5">
+                              Deadline: {safeText(t.updatedDeadlineAt)}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 font-bold whitespace-nowrap">
+                          {t.workDoneTime ? (
+                            <span className={isOvertime ? 'text-rose-600' : 'text-emerald-600'}>
+                              {formatDurationLabel(t.workDoneTime)}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <StatusBadge status={t.status} />
+                            {t.approvalStatus && <StatusBadge status={t.approvalStatus} />}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
       {activeReport === 'rescheduled' && (() => {
-        const employeeOptions = Array.from(
+        const reschEmpOptions = Array.from(
           new Set(allRescheduleRecords.map((r) => r.employeeName).filter(Boolean))
-        );
-        const managerOptions = Array.from(
+        ).sort();
+        const reschMgrOptions = Array.from(
           new Set(allRescheduleRecords.map((r) => r.managerName).filter(Boolean))
-        );
+        ).sort();
         const totalAdditionalMins = filteredRescheduleRecords.reduce(
           (sum, r) => sum + durationToMinutes(r.additionalTime),
           0
@@ -8386,118 +9353,49 @@ function ReportsView({
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs space-y-3">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <div className="relative flex-1 min-w-[200px]">
-                  <Icon name="search" className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    value={reportSearch}
-                    onChange={(e) => setReportSearch(e.target.value)}
-                    placeholder="Search task, employee, project, manager..."
-                    className="w-full pl-9 pr-3.5 py-2 rounded-xl border border-slate-200 text-xs"
-                  />
-                </div>
-
-                <select
-                  aria-label="Filter by Employee"
-                  value={reschEmployeeFilter}
-                  onChange={(e) => setReschEmployeeFilter(e.target.value)}
-                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-white"
-                >
-                  <option value="ALL">All Employees</option>
-                  {employeeOptions.map((empName) => (
-                    <option key={empName} value={empName}>
-                      {empName}
-                    </option>
-                  ))}
-                </select>
-
-                <select
-                  aria-label="Filter by Project"
-                  value={reschProjectFilter}
-                  onChange={(e) => setReschProjectFilter(e.target.value)}
-                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-white"
-                >
-                  <option value="ALL">All Projects</option>
-                  {safeProjects.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {safeText(p.code)} • {safeText(p.name)}
-                    </option>
-                  ))}
-                </select>
-
-                <select
-                  aria-label="Filter by Manager"
-                  value={reschManagerFilter}
-                  onChange={(e) => setReschManagerFilter(e.target.value)}
-                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-white"
-                >
-                  <option value="ALL">All Managers</option>
-                  {managerOptions.map((mgrName) => (
-                    <option key={mgrName} value={mgrName}>
-                      {mgrName}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="font-bold text-slate-600">Date Range:</span>
-                  <input
-                    type="date"
-                    aria-label="Reschedule From Date"
-                    value={reschFromDate}
-                    onChange={(e) => setReschFromDate(e.target.value)}
-                    className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-white"
-                  />
-                  <span className="text-slate-400">to</span>
-                  <input
-                    type="date"
-                    aria-label="Reschedule To Date"
-                    value={reschToDate}
-                    onChange={(e) => setReschToDate(e.target.value)}
-                    className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs bg-white"
-                  />
-                </div>
-                {(reportSearch ||
-                  reschEmployeeFilter !== 'ALL' ||
-                  reschProjectFilter !== 'ALL' ||
-                  reschManagerFilter !== 'ALL' ||
-                  reschFromDate ||
-                  reschToDate) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setReportSearch('');
-                      setReschEmployeeFilter('ALL');
-                      setReschProjectFilter('ALL');
-                      setReschManagerFilter('ALL');
-                      setReschFromDate('');
-                      setReschToDate('');
-                    }}
-                    className="px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer"
-                  >
-                    Clear Filters
-                  </button>
-                )}
-              </div>
-            </div>
+            <ReportFilterBar
+              filters={draftFilters}
+              isOpen={filtersOpen}
+              onToggleOpen={() => setFiltersOpen((o) => !o)}
+              onSearchChange={handleSearchChange}
+              onChange={handleFilterChange}
+              onDatePresetChange={handleDatePresetChange}
+              onApply={applyFilters}
+              onReset={resetFilters}
+              activeCount={activeFilterCount}
+              hasPendingChanges={hasPendingFilterChanges}
+              hasAnyValue={hasDraftValues}
+              resultLabel={`Showing ${filteredRescheduleRecords.length} of ${allRescheduleRecords.length} logs`}
+              searchPlaceholder="Search task, employee, project, manager..."
+              showDateRange
+              showEmployee
+              employeeOptions={reschEmpOptions}
+              showManager
+              managerOptions={reschMgrOptions}
+              showProject
+              projectOptions={safeProjects}
+              showDepartment
+              departmentOptions={departmentOptions}
+              showStatus
+              statusField="taskStatus"
+              statusLabel="Task Status"
+              statusOptions={['Assigned', 'Open', 'Processing', 'Solution Provided', 'Close']}
+              showPriority
+            />
 
             <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-x-auto">
-              <table className="w-full text-left text-xs">
+              <table className="w-full text-left text-[11.5px]">
                 <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-100">
                   <tr>
-                    <th className="px-4 py-3.5">Task Name</th>
-                    <th className="px-4 py-3.5">Assigned Employee</th>
-                    <th className="px-4 py-3.5">Project Name</th>
-                    <th className="px-4 py-3.5 whitespace-nowrap">Rescheduled On</th>
-                    <th className="px-4 py-3.5 whitespace-nowrap">Original Deadline</th>
-                    <th className="px-4 py-3.5 whitespace-nowrap">Updated Deadline</th>
-                    <th className="px-4 py-3.5 whitespace-nowrap">Additional Time (HH:MM)</th>
-                    <th className="px-4 py-3.5 whitespace-nowrap">Manager Name</th>
-                    <th className="px-4 py-3.5">Status</th>
+                    <th className="px-3.5 py-3">Task Name</th>
+                    <th className="px-3.5 py-3">Assigned Employee</th>
+                    <th className="px-3.5 py-3">Project Name</th>
+                    <th className="px-3.5 py-3 whitespace-nowrap">Rescheduled On</th>
+                    <th className="px-3.5 py-3 whitespace-nowrap">Original Deadline</th>
+                    <th className="px-3.5 py-3 whitespace-nowrap">Updated Deadline</th>
+                    <th className="px-3.5 py-3 whitespace-nowrap">Additional Time (HH:MM)</th>
+                    <th className="px-3.5 py-3 whitespace-nowrap">Manager Name</th>
+                    <th className="px-3.5 py-3">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -8514,7 +9412,7 @@ function ReportsView({
                       );
                       return (
                         <tr key={rec.id} className="bg-sky-50/70 hover:bg-slate-50/70">
-                          <td className="px-4 py-3.5">
+                          <td className="px-4 py-3">
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="font-mono font-bold text-indigo-600">{safeText(rec.taskCode)}</span>
                               <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-extrabold">
@@ -8538,19 +9436,19 @@ function ReportsView({
                             </div>
                             <div className="font-bold text-slate-900 mt-0.5">{safeText(rec.taskTitle)}</div>
                           </td>
-                          <td className="px-4 py-3.5 font-semibold text-slate-800">{safeText(rec.employeeName)}</td>
-                          <td className="px-4 py-3.5 text-slate-600">{safeText(rec.projectName)}</td>
-                          <td className="px-4 py-3.5 whitespace-nowrap">
+                          <td className="px-4 py-3 font-semibold text-slate-800">{safeText(rec.employeeName)}</td>
+                          <td className="px-4 py-3 text-slate-600">{safeText(rec.projectName)}</td>
+                          <td className="px-4 py-3 whitespace-nowrap">
                             <div className="font-extrabold text-slate-900">{safeText(rec.rescheduledOn, '—')}</div>
                             <div className="text-[10px] text-slate-500">Attempt #{rec.attemptNumber || 1}</div>
                           </td>
-                          <td className="px-4 py-3.5 font-semibold text-slate-700 whitespace-nowrap">
+                          <td className="px-4 py-3 font-semibold text-slate-700 whitespace-nowrap">
                             <div>{formatDurationLabel(rec.originalDeadline)}</div>
                             {rec.previousDeadlineAt && (
                               <div className="text-[10px] text-slate-500">{safeText(rec.previousDeadlineAt)}</div>
                             )}
                           </td>
-                          <td className="px-4 py-3.5 font-extrabold text-sky-700 whitespace-nowrap">
+                          <td className="px-4 py-3 font-extrabold text-sky-700 whitespace-nowrap">
                             <div>{safeText(rec.updatedDeadlineAt) || formatDurationLabel(rec.rescheduledDeadline)}</div>
                             {rec.updatedDeadlineAt && (
                               <div className="text-[10px] font-semibold text-slate-500">
@@ -8558,15 +9456,15 @@ function ReportsView({
                               </div>
                             )}
                           </td>
-                          <td className="px-4 py-3.5 whitespace-nowrap">
+                          <td className="px-4 py-3 whitespace-nowrap">
                             <span className="px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-mono font-extrabold text-[11px]">
                               {safeText(rec.additionalTime)}
                             </span>
                           </td>
-                          <td className="px-4 py-3.5 font-semibold text-slate-800 whitespace-nowrap">
+                          <td className="px-4 py-3 font-semibold text-slate-800 whitespace-nowrap">
                             {safeText(rec.managerName)}
                           </td>
-                          <td className="px-4 py-3.5">
+                          <td className="px-4 py-3">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <StatusBadge status="Rescheduled" />
                               <StatusBadge status={rec.currentStatus} />
@@ -8637,218 +9535,372 @@ function ReportsView({
       })()}
 
       {activeReport === 'projects' && (
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-100">
-              <tr>
-                <th className="px-5 py-3.5">Project</th>
-                <th className="px-5 py-3.5">Client</th>
-                <th className="px-5 py-3.5">Team Leader</th>
-                <th className="px-5 py-3.5 text-center">Tasks</th>
-                <th className="px-5 py-3.5">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {safeProjects.map((p) => {
-                const pTasks = safeTasks.filter((t) => t.projectId === p.id);
-                return (
-                  <tr key={p.id} className="hover:bg-slate-50/70">
-                    <td className="px-5 py-3.5 font-bold text-slate-900">
-                      <span className="font-mono text-indigo-600 mr-2">{safeText(p.code)}</span>
-                      {safeText(p.name)}
-                    </td>
-                    <td className="px-5 py-3.5 text-slate-600">{safeText(p.clientName)}</td>
-                    <td className="px-5 py-3.5 text-slate-700">{safeText(p.projectManagerName)}</td>
-                    <td className="px-5 py-3.5 text-center">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setDrillPopup({
-                            title: `${safeText(p.code)} • ${safeText(p.name)} — Tasks (${pTasks.length})`,
-                            items: pTasks
-                          })
-                        }
-                        className="inline-flex items-center justify-center min-w-[36px] px-3 py-1 rounded-xl bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white font-extrabold border border-indigo-200 transition cursor-pointer"
-                      >
-                        {pTasks.length}
-                      </button>
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <StatusBadge status={p.status} />
+        <div className="space-y-4">
+          <ReportFilterBar
+            filters={draftFilters}
+            isOpen={filtersOpen}
+            onToggleOpen={() => setFiltersOpen((o) => !o)}
+            onSearchChange={handleSearchChange}
+            onChange={handleFilterChange}
+            onDatePresetChange={handleDatePresetChange}
+            onApply={applyFilters}
+            onReset={resetFilters}
+            activeCount={activeFilterCount}
+            hasPendingChanges={hasPendingFilterChanges}
+            hasAnyValue={hasDraftValues}
+            resultLabel={`Showing ${filteredProjectsReport.length} of ${safeProjects.length} projects`}
+            searchPlaceholder="Search project code, name, client, domain, TL..."
+            showDateRange
+            showProject
+            projectOptions={safeProjects}
+            showEmployee
+            employeeLabel="Team Leader"
+            employeeOptions={tlNameOptions}
+            showDepartment
+            departmentOptions={departmentOptions}
+            showClient
+            clientOptions={safeClients}
+            showStatus
+            statusField="projectStatus"
+            statusLabel="Project Status"
+            statusOptions={['Active', 'Completed', 'Inactive']}
+          />
+
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-x-auto">
+            <table className="w-full text-left text-[11.5px]">
+              <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-100">
+                <tr>
+                  <th className="px-4 py-3">Project</th>
+                  <th className="px-4 py-3">Client &amp; Department</th>
+                  <th className="px-4 py-3">Team Leader</th>
+                  <th className="px-4 py-3">Timeline</th>
+                  <th className="px-4 py-3 text-center">Tasks</th>
+                  <th className="px-4 py-3">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredProjectsReport.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-5 py-10 text-center text-slate-400">
+                      No projects match the selected filters.
                     </td>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                ) : (
+                  filteredProjectsReport.map((p) => {
+                    const pTasks = safeTasks.filter((t) => t.projectId === p.id);
+                    return (
+                      <tr key={p.id} className="hover:bg-slate-50/70">
+                        <td className="px-4 py-3 font-bold text-slate-900">
+                          <div>
+                            <span className="font-mono text-indigo-600 mr-2">{safeText(p.code)}</span>
+                            {safeText(p.name)}
+                          </div>
+                          <div className="text-[10.5px] font-normal text-slate-500">
+                            {safeText(p.domain, '—')} • {safeText(p.country, '—')}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-slate-600">
+                          <div className="font-semibold text-slate-800">{safeText(p.clientName)}</div>
+                          <div className="text-[10.5px] text-slate-400">{safeText(p.department, '—')}</div>
+                        </td>
+                        <td className="px-4 py-3 text-slate-700 whitespace-nowrap">{safeText(p.projectManagerName)}</td>
+                        <td className="px-4 py-3 text-[11px] text-slate-600 whitespace-nowrap">
+                          {safeText(p.startDate, '—')} → {safeText(p.endDate, '—')}
+                        </td>
+                        <td className="px-4 py-3 text-center">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDrillPopup({
+                                title: `${safeText(p.code)} • ${safeText(p.name)} — Tasks (${pTasks.length})`,
+                                items: pTasks
+                              })
+                            }
+                            className="inline-flex items-center justify-center min-w-[32px] px-2.5 py-0.5 rounded-xl bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white font-extrabold border border-indigo-200 transition cursor-pointer"
+                          >
+                            {pTasks.length}
+                          </button>
+                        </td>
+                        <td className="px-4 py-3">
+                          <StatusBadge status={p.status} />
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
-      {activeReport === 'completed_projects' && (() => {
-        const q = reportSearch.trim().toLowerCase();
-        const completedProjects = safeProjects.filter((p) => {
-          if (p.status !== 'Completed') return false;
-          if (!q) return true;
-          return (
-            safeText(p.code).toLowerCase().includes(q) ||
-            safeText(p.name).toLowerCase().includes(q) ||
-            safeText(p.clientName).toLowerCase().includes(q) ||
-            safeText(p.domain).toLowerCase().includes(q) ||
-            safeText(p.projectManagerName).toLowerCase().includes(q)
-          );
-        });
+      {activeReport === 'completed_projects' && (
+        <div className="space-y-4">
+          <ReportFilterBar
+            filters={draftFilters}
+            isOpen={filtersOpen}
+            onToggleOpen={() => setFiltersOpen((o) => !o)}
+            onSearchChange={handleSearchChange}
+            onChange={handleFilterChange}
+            onDatePresetChange={handleDatePresetChange}
+            onApply={applyFilters}
+            onReset={resetFilters}
+            activeCount={activeFilterCount}
+            hasPendingChanges={hasPendingFilterChanges}
+            hasAnyValue={hasDraftValues}
+            resultLabel={`Total Completed: ${filteredCompletedProjects.length}`}
+            searchPlaceholder="Search completed project, client, domain, TL..."
+            showDateRange
+            showProject
+            projectOptions={safeProjects.filter((p) => p.status === 'Completed')}
+            showEmployee
+            employeeLabel="Team Leader"
+            employeeOptions={tlNameOptions}
+            showDepartment
+            departmentOptions={departmentOptions}
+            showClient
+            clientOptions={safeClients}
+          />
 
-        return (
-          <div className="space-y-4">
-            <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
-              <div className="relative flex-1 min-w-[220px] max-w-sm">
-                <Icon name="search" className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={reportSearch}
-                  onChange={(e) => setReportSearch(e.target.value)}
-                  placeholder="Search completed project, client, domain, TL..."
-                  className="w-full pl-9 pr-3.5 py-2 rounded-xl border border-slate-200 text-xs"
-                />
-              </div>
-              <span className="px-3 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-extrabold">
-                Total Completed: {completedProjects.length}
-              </span>
-            </div>
-
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-100">
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-x-auto">
+            <table className="w-full text-left text-[11.5px]">
+              <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-100">
+                <tr>
+                  <th className="px-4 py-3">Project</th>
+                  <th className="px-4 py-3">Client</th>
+                  <th className="px-4 py-3">Domain &amp; Country</th>
+                  <th className="px-4 py-3">Team Leader</th>
+                  <th className="px-4 py-3">Timeline</th>
+                  <th className="px-3 py-3 text-center">Tasks</th>
+                  <th className="px-4 py-3">SLA Hours</th>
+                  <th className="px-4 py-3">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredCompletedProjects.length === 0 ? (
                   <tr>
-                    <th className="px-5 py-3.5">Project</th>
-                    <th className="px-5 py-3.5">Client</th>
-                    <th className="px-5 py-3.5">Domain &amp; Country</th>
-                    <th className="px-5 py-3.5">Team Leader</th>
-                    <th className="px-5 py-3.5">Timeline</th>
-                    <th className="px-5 py-3.5 text-center">Tasks</th>
-                    <th className="px-5 py-3.5">SLA Hours</th>
-                    <th className="px-5 py-3.5">Status</th>
+                    <td colSpan={8} className="px-5 py-8 text-center text-slate-400">
+                      No completed projects match the selected filters.
+                    </td>
                   </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {completedProjects.length === 0 ? (
-                    <tr>
-                      <td colSpan={8} className="px-5 py-8 text-center text-slate-400">
-                        No completed projects found.
-                      </td>
-                    </tr>
-                  ) : (
-                    completedProjects.map((p) => {
-                      const pTasks = safeTasks.filter((t) => t.projectId === p.id);
-                      const expM = pTasks.reduce((s, t) => s + durationToMinutes(t.expectedTime), 0);
-                      const doneM = pTasks.reduce((s, t) => s + durationToMinutes(t.workDoneTime), 0);
-                      return (
-                        <tr key={p.id} className="hover:bg-slate-50/70">
-                          <td className="px-5 py-3.5">
-                            <div className="font-bold text-slate-900">
-                              <span className="font-mono text-indigo-600 mr-2">{safeText(p.code)}</span>
-                              {safeText(p.name)}
-                            </div>
-                            <div className="text-[11px] text-slate-400">{safeText(p.description)}</div>
-                          </td>
-                          <td className="px-5 py-3.5 font-semibold text-slate-700">{safeText(p.clientName, '—')}</td>
-                          <td className="px-5 py-3.5 text-slate-600">
-                            <div>{safeText(p.domain, '—')}</div>
-                            <div className="text-[11px] text-slate-400">{safeText(p.country, '—')}</div>
-                          </td>
-                          <td className="px-5 py-3.5 font-semibold text-slate-700">
-                            {safeText(p.projectManagerName, '—')}
-                          </td>
-                          <td className="px-5 py-3.5 text-[11px] text-slate-600 whitespace-nowrap">
-                            {safeText(p.startDate, '—')} → {safeText(p.endDate, '—')}
-                          </td>
-                          <td className="px-5 py-3.5 text-center">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setDrillPopup({
-                                  title: `${safeText(p.code)} • ${safeText(p.name)} — Tasks (${pTasks.length})`,
-                                  items: pTasks
-                                })
-                              }
-                              className="inline-flex items-center justify-center min-w-[36px] px-3 py-1 rounded-xl bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white font-extrabold border border-indigo-200 transition cursor-pointer"
-                            >
-                              {pTasks.length}
-                            </button>
-                          </td>
-                          <td className="px-5 py-3.5 text-[11px] whitespace-nowrap">
-                            <div>Exp: <span className="font-bold">{expM > 0 ? minutesToHHMM(expM) : '—'}</span></div>
-                            <div>Done: <span className="font-extrabold text-emerald-600">{doneM > 0 ? minutesToHHMM(doneM) : '—'}</span></div>
-                          </td>
-                          <td className="px-5 py-3.5">
-                            <StatusBadge status={p.status} />
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
+                ) : (
+                  filteredCompletedProjects.map((p) => {
+                    const pTasks = safeTasks.filter((t) => t.projectId === p.id);
+                    const expM = pTasks.reduce((s, t) => s + durationToMinutes(t.expectedTime), 0);
+                    const doneM = pTasks.reduce((s, t) => s + durationToMinutes(t.workDoneTime), 0);
+                    return (
+                      <tr key={p.id} className="hover:bg-slate-50/70">
+                        <td className="px-4 py-3">
+                          <div className="font-bold text-slate-900">
+                            <span className="font-mono text-indigo-600 mr-2">{safeText(p.code)}</span>
+                            {safeText(p.name)}
+                          </div>
+                          <div className="text-[10.5px] text-slate-400">{safeText(p.description)}</div>
+                        </td>
+                        <td className="px-4 py-3 font-semibold text-slate-700">{safeText(p.clientName, '—')}</td>
+                        <td className="px-4 py-3 text-slate-600">
+                          <div>{safeText(p.domain, '—')}</div>
+                          <div className="text-[10.5px] text-slate-400">{safeText(p.country, '—')}</div>
+                        </td>
+                        <td className="px-4 py-3 font-semibold text-slate-700">
+                          {safeText(p.projectManagerName, '—')}
+                        </td>
+                        <td className="px-4 py-3 text-[11px] text-slate-600 whitespace-nowrap">
+                          {safeText(p.startDate, '—')} → {safeText(p.endDate, '—')}
+                        </td>
+                        <td className="px-3 py-3 text-center">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDrillPopup({
+                                title: `${safeText(p.code)} • ${safeText(p.name)} — Tasks (${pTasks.length})`,
+                                items: pTasks
+                              })
+                            }
+                            className="inline-flex items-center justify-center min-w-[32px] px-2.5 py-0.5 rounded-xl bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white font-extrabold border border-indigo-200 transition cursor-pointer"
+                          >
+                            {pTasks.length}
+                          </button>
+                        </td>
+                        <td className="px-4 py-3 text-[11px] whitespace-nowrap">
+                          <div>Exp: <span className="font-bold">{expM > 0 ? minutesToHHMM(expM) : '—'}</span></div>
+                          <div>Done: <span className="font-extrabold text-emerald-600">{doneM > 0 ? minutesToHHMM(doneM) : '—'}</span></div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <StatusBadge status={p.status} />
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
           </div>
-        );
-      })()}
+        </div>
+      )}
 
       {activeReport === 'clients' && (
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-100">
-              <tr>
-                <th className="px-5 py-3.5">Client ID</th>
-                <th className="px-5 py-3.5">Client Name</th>
-                <th className="px-5 py-3.5">SPOC</th>
-                <th className="px-5 py-3.5">City</th>
-                <th className="px-5 py-3.5">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {safeClients.map((c) => (
-                <tr key={c.id}>
-                  <td className="px-5 py-3.5 font-mono font-bold text-indigo-600">{safeText(c.id)}</td>
-                  <td className="px-5 py-3.5 font-bold text-slate-900">{safeText(c.name)}</td>
-                  <td className="px-5 py-3.5 text-slate-600">{safeText(c.contactPerson, '—')}</td>
-                  <td className="px-5 py-3.5 text-slate-600">{safeText(c.city, '—')}</td>
-                  <td className="px-5 py-3.5">
-                    <StatusBadge status={c.status} />
-                  </td>
+        <div className="space-y-4">
+          <ReportFilterBar
+            filters={draftFilters}
+            isOpen={filtersOpen}
+            onToggleOpen={() => setFiltersOpen((o) => !o)}
+            onSearchChange={handleSearchChange}
+            onChange={handleFilterChange}
+            onDatePresetChange={handleDatePresetChange}
+            onApply={applyFilters}
+            onReset={resetFilters}
+            activeCount={activeFilterCount}
+            hasPendingChanges={hasPendingFilterChanges}
+            hasAnyValue={hasDraftValues}
+            resultLabel={`Showing ${filteredClientsReport.length} of ${safeClients.length} clients`}
+            searchPlaceholder="Search client ID, name, SPOC, GSTIN, city..."
+            showProject
+            projectOptions={safeProjects}
+            showDepartment
+            departmentOptions={departmentOptions}
+            showCity
+            cityOptions={cityOptions}
+            showStatus
+            statusField="taskStatus"
+            statusLabel="Client Status"
+            statusOptions={['Active', 'Inactive']}
+          />
+
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-x-auto">
+            <table className="w-full text-left text-[11.5px]">
+              <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-100">
+                <tr>
+                  <th className="px-4 py-3">Client ID</th>
+                  <th className="px-4 py-3">Client Name</th>
+                  <th className="px-4 py-3">SPOC</th>
+                  <th className="px-4 py-3">City</th>
+                  <th className="px-4 py-3 text-center">Linked Projects</th>
+                  <th className="px-4 py-3">Status</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredClientsReport.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-5 py-8 text-center text-slate-400">
+                      No clients match the selected filters.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredClientsReport.map((c) => {
+                    const cProjects = safeProjects.filter(
+                      (p) =>
+                        p.clientId === c.id ||
+                        safeText(p.clientName).toLowerCase() === safeText(c.name).toLowerCase()
+                    );
+                    return (
+                      <tr key={c.id} className="hover:bg-slate-50/70">
+                        <td className="px-4 py-3 font-mono font-bold text-indigo-600">{safeText(c.id)}</td>
+                        <td className="px-4 py-3 font-bold text-slate-900">{safeText(c.name)}</td>
+                        <td className="px-4 py-3 text-slate-600">
+                          <div>{safeText(c.contactPerson, '—')}</div>
+                          <div className="text-[10.5px] text-slate-400">{safeText(c.phone, '—')}</div>
+                        </td>
+                        <td className="px-4 py-3 text-slate-600">{safeText(c.city, '—')}</td>
+                        <td className="px-4 py-3 text-center">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDrillPopup({
+                                title: `${safeText(c.name)} — Linked Projects (${cProjects.length})`,
+                                items: cProjects
+                              })
+                            }
+                            className="inline-flex items-center justify-center min-w-[32px] px-2.5 py-0.5 rounded-xl bg-indigo-50 hover:bg-indigo-600 text-indigo-700 hover:text-white font-extrabold border border-indigo-200 transition cursor-pointer"
+                          >
+                            {cProjects.length}
+                          </button>
+                        </td>
+                        <td className="px-4 py-3">
+                          <StatusBadge status={c.status} />
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
       {activeReport === 'emergency' && (
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-100">
-              <tr>
-                <th className="px-5 py-3.5">Code</th>
-                <th className="px-5 py-3.5">Emergency Task</th>
-                <th className="px-5 py-3.5">Employee</th>
-                <th className="px-5 py-3.5">Site Location</th>
-                <th className="px-5 py-3.5">TL Approval</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {safeEmergency.map((e) => (
-                <tr key={e.id}>
-                  <td className="px-5 py-3.5 font-mono font-bold text-rose-600">{safeText(e.code)}</td>
-                  <td className="px-5 py-3.5 font-bold text-slate-900">{safeText(e.title)}</td>
-                  <td className="px-5 py-3.5 text-slate-700">{safeText(e.employeeName)}</td>
-                  <td className="px-5 py-3.5 text-slate-600">{safeText(e.clientLocation)}</td>
-                  <td className="px-5 py-3.5">
-                    <StatusBadge status={e.approvalStatus} />
-                  </td>
+        <div className="space-y-4">
+          <ReportFilterBar
+            filters={draftFilters}
+            isOpen={filtersOpen}
+            onToggleOpen={() => setFiltersOpen((o) => !o)}
+            onSearchChange={handleSearchChange}
+            onChange={handleFilterChange}
+            onDatePresetChange={handleDatePresetChange}
+            onApply={applyFilters}
+            onReset={resetFilters}
+            activeCount={activeFilterCount}
+            hasPendingChanges={hasPendingFilterChanges}
+            hasAnyValue={hasDraftValues}
+            resultLabel={`Showing ${filteredEmergencyReport.length} of ${safeEmergency.length} logs`}
+            searchPlaceholder="Search code, emergency task, employee, site, TL..."
+            showDateRange
+            showEmployee
+            employeeOptions={employeeNameOptions}
+            showProject
+            projectOptions={safeProjects}
+            showDepartment
+            departmentOptions={departmentOptions}
+            showApproval
+            approvalOptions={['Pending TL Approval', 'Approved', 'Rescheduled']}
+            showStatus
+            statusField="taskStatus"
+            statusLabel="Work Status"
+            statusOptions={['In Progress', 'Completed']}
+          />
+
+          <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-x-auto">
+            <table className="w-full text-left text-[11.5px]">
+              <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-100">
+                <tr>
+                  <th className="px-4 py-3">Code</th>
+                  <th className="px-4 py-3">Emergency Task</th>
+                  <th className="px-4 py-3">Employee</th>
+                  <th className="px-4 py-3">Site Location</th>
+                  <th className="px-4 py-3">Work Status</th>
+                  <th className="px-4 py-3">TL Approval</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredEmergencyReport.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-5 py-8 text-center text-slate-400">
+                      No emergency task logs match the selected filters.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredEmergencyReport.map((e) => (
+                    <tr key={e.id} className="hover:bg-slate-50/70">
+                      <td className="px-4 py-3 font-mono font-bold text-rose-600 whitespace-nowrap">{safeText(e.code)}</td>
+                      <td className="px-4 py-3 font-bold text-slate-900">
+                        <div>{safeText(e.title)}</div>
+                        <div className="text-[10.5px] font-normal text-slate-500">{safeText(e.projectName)}</div>
+                      </td>
+                      <td className="px-4 py-3 text-slate-700 whitespace-nowrap">{safeText(e.employeeName)}</td>
+                      <td className="px-4 py-3 text-slate-600">{safeText(e.clientLocation)}</td>
+                      <td className="px-4 py-3">
+                        <StatusBadge status={e.workStatus} />
+                      </td>
+                      <td className="px-4 py-3">
+                        <StatusBadge status={e.approvalStatus} />
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
@@ -9041,15 +10093,15 @@ function UserManagementView({ users = [], employees = [], onCreateUser, onUpdate
   };
 
   return (
-    <div className="space-y-5">
-      <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-4">
+    <div className="space-y-4">
+      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div style={{ backgroundColor: 'var(--tf-primary-soft)', color: 'var(--tf-primary)' }} className="p-2.5 rounded-xl">
-            <Icon name="users" className="w-5 h-5" />
+          <div style={{ backgroundColor: 'var(--tf-primary-soft)', color: 'var(--tf-primary)' }} className="p-2 rounded-xl">
+            <Icon name="users" className="w-4 h-4" />
           </div>
           <div>
-            <h2 className="text-lg font-extrabold text-slate-900">User Management &amp; Authorization</h2>
-            <p className="text-xs text-slate-500">
+            <h2 className="text-base sm:text-[17px] font-extrabold text-slate-900">User Management &amp; Authorization</h2>
+            <p className="text-[11.5px] text-slate-500">
               Manage system accounts, role assignments, and granular module authorization permissions.
             </p>
           </div>
@@ -9060,7 +10112,7 @@ function UserManagementView({ users = [], employees = [], onCreateUser, onUpdate
             <button
               type="button"
               onClick={() => setActiveSubView('users')}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer transition ${
+              className={`px-3 py-1 rounded-lg text-[11.5px] font-extrabold cursor-pointer transition ${
                 activeSubView === 'users' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600'
               }`}
             >
@@ -9069,7 +10121,7 @@ function UserManagementView({ users = [], employees = [], onCreateUser, onUpdate
             <button
               type="button"
               onClick={() => setActiveSubView('authorization')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer transition ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11.5px] font-extrabold cursor-pointer transition ${
                 activeSubView === 'authorization' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600'
               }`}
             >
@@ -9082,9 +10134,9 @@ function UserManagementView({ users = [], employees = [], onCreateUser, onUpdate
             <button
               type="button"
               onClick={openAddUser}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl tf-brand-btn text-white text-xs font-bold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl tf-brand-btn text-white text-xs font-bold cursor-pointer"
             >
-              <Icon name="plus" className="w-4 h-4" />
+              <Icon name="plus" className="w-3.5 h-3.5" />
               New User
             </button>
           )}
@@ -9093,22 +10145,22 @@ function UserManagementView({ users = [], employees = [], onCreateUser, onUpdate
 
       {activeSubView === 'users' && (
         <>
-          <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
-            <div className="relative flex-1 min-w-[220px] max-w-sm">
-              <Icon name="search" className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <div className="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-2.5">
+            <div className="relative flex-1 min-w-[200px] max-w-sm">
+              <Icon name="search" className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search user, full name, role..."
-                className="w-full pl-9 pr-3.5 py-2 rounded-xl border border-slate-200 text-xs"
+                className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs"
               />
             </div>
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <select
                 value={roleFilter}
                 onChange={(e) => setRoleFilter(e.target.value)}
-                className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-white"
+                className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold bg-white"
               >
                 <option value="ALL">All Roles</option>
                 <option value="Admin">Admin</option>
@@ -9119,7 +10171,7 @@ function UserManagementView({ users = [], employees = [], onCreateUser, onUpdate
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-white"
+                className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold bg-white"
               >
                 <option value="ALL">All Statuses</option>
                 <option value="Active">Active</option>
@@ -9129,16 +10181,16 @@ function UserManagementView({ users = [], employees = [], onCreateUser, onUpdate
           </div>
 
           <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-left text-[11.5px]">
               <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-100">
                 <tr>
-                  <th className="px-5 py-3.5">Username</th>
-                  <th className="px-5 py-3.5">Full Name</th>
-                  <th className="px-5 py-3.5">Phone Number</th>
-                  <th className="px-5 py-3.5">Role</th>
-                  <th className="px-5 py-3.5">Linked Employee</th>
-                  <th className="px-5 py-3.5">Status</th>
-                  <th className="px-5 py-3.5 text-right whitespace-nowrap">Actions</th>
+                  <th className="px-4 py-3">Username</th>
+                  <th className="px-4 py-3">Full Name</th>
+                  <th className="px-4 py-3">Phone Number</th>
+                  <th className="px-4 py-3">Role</th>
+                  <th className="px-4 py-3">Linked Employee</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -9146,25 +10198,25 @@ function UserManagementView({ users = [], employees = [], onCreateUser, onUpdate
                   const linkedEmp = safeEmployees.find((e) => e.id === u.employeeId);
                   return (
                     <tr key={u.id} className="hover:bg-slate-50/70">
-                      <td style={{ color: 'var(--tf-primary)' }} className="px-5 py-3.5 font-mono font-bold">
+                      <td style={{ color: 'var(--tf-primary)' }} className="px-4 py-3 font-mono font-bold">
                         {safeText(u.username)}
                       </td>
-                      <td className="px-5 py-3.5 font-bold text-slate-900">{safeText(u.fullName)}</td>
-                      <td className="px-5 py-3.5 font-mono text-slate-700">
+                      <td className="px-4 py-3 font-bold text-slate-900">{safeText(u.fullName)}</td>
+                      <td className="px-4 py-3 font-mono text-slate-700">
                         {safeText(u.phone || linkedEmp?.phone, '—')}
                       </td>
-                      <td className="px-5 py-3.5">
-                        <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-bold">
+                      <td className="px-4 py-3">
+                        <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10.5px] font-bold">
                           {safeText(u.role)}
                         </span>
                       </td>
-                      <td className="px-5 py-3.5 text-slate-600">
+                      <td className="px-4 py-3 text-slate-600">
                         {linkedEmp ? `${safeText(linkedEmp.code || linkedEmp.id)} • ${safeText(linkedEmp.name)}` : '—'}
                       </td>
-                      <td className="px-5 py-3.5">
+                      <td className="px-4 py-3">
                         <StatusBadge status={u.status || 'Active'} />
                       </td>
-                      <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
                         <div className="inline-flex items-center justify-end gap-1.5">
                           <button
                             type="button"
@@ -9192,15 +10244,15 @@ function UserManagementView({ users = [], employees = [], onCreateUser, onUpdate
       )}
 
       {activeSubView === 'authorization' && (
-        <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
+        <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {['Admin', 'Manager', 'Team Leader', 'Employee'].map((r) => (
                 <button
                   key={r}
                   type="button"
                   onClick={() => setMatrixRole(r)}
-                  className={`px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer border transition ${
+                  className={`px-3 py-1.5 rounded-xl text-[11.5px] font-extrabold cursor-pointer border transition ${
                     matrixRole === r
                       ? 'tf-brand-btn text-white border-transparent'
                       : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
@@ -9212,22 +10264,22 @@ function UserManagementView({ users = [], employees = [], onCreateUser, onUpdate
               <button
                 type="button"
                 onClick={() => setMatrixPerms(buildRolePermissions(matrixRole))}
-                className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 cursor-pointer"
+                className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-[11.5px] font-bold text-slate-700 cursor-pointer"
               >
                 Reset {matrixRole} Preset
               </button>
             </div>
 
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2">
               {authSavedBanner && (
-                <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold">
+                <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">
                   {authSavedBanner}
                 </span>
               )}
               <button
                 type="button"
                 onClick={applyRoleMatrixToUsers}
-                className="px-4 py-2 rounded-xl tf-brand-btn text-white text-xs font-extrabold cursor-pointer"
+                className="px-3.5 py-1.5 rounded-xl tf-brand-btn text-white text-xs font-extrabold cursor-pointer"
               >
                 Save Authorization
               </button>
@@ -9235,12 +10287,12 @@ function UserManagementView({ users = [], employees = [], onCreateUser, onUpdate
           </div>
 
           <div className="overflow-x-auto rounded-xl border border-slate-200/80">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-left text-[11.5px]">
               <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-100">
                 <tr>
-                  <th className="px-5 py-3.5">Module</th>
+                  <th className="px-4 py-3">Module</th>
                   {USER_AUTH_ACTIONS.map((act) => (
-                    <th key={act} className="px-4 py-3.5 text-center capitalize">
+                    <th key={act} className="px-3.5 py-3 text-center capitalize">
                       {act}
                     </th>
                   ))}
@@ -9251,9 +10303,9 @@ function UserManagementView({ users = [], employees = [], onCreateUser, onUpdate
                   const rowPerms = matrixPerms[mod.key] || {};
                   return (
                     <tr key={mod.key} className="hover:bg-slate-50/70">
-                      <td className="px-5 py-3.5 font-bold text-slate-900">{safeText(mod.label)}</td>
+                      <td className="px-4 py-2.5 font-bold text-slate-900">{safeText(mod.label)}</td>
                       {USER_AUTH_ACTIONS.map((act) => (
-                        <td key={act} className="px-4 py-3.5 text-center">
+                        <td key={act} className="px-3.5 py-2.5 text-center">
                           <input
                             type="checkbox"
                             checked={!!rowPerms[act]}
@@ -9891,23 +10943,23 @@ function NexoraAiAssistant({
 
   try {
     return (
-      <div ref={containerRef} className="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-2.5">
+      <div ref={containerRef} className="fixed bottom-4 right-4 z-50 flex flex-col items-end gap-2">
         {isOpen && (
-          <div className="w-[350px] sm:w-[390px] rounded-2xl bg-white text-slate-900 shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
+          <div className="w-[min(350px,calc(100vw-2rem))] rounded-2xl bg-white text-slate-900 shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
             <div
               style={{
                 background:
                   'linear-gradient(135deg, var(--tf-primary, #4f46e5), var(--tf-secondary, #0d9488))'
               }}
-              className="pl-5 pr-4 py-3 text-white flex items-center justify-between gap-3"
+              className="pl-4 pr-3.5 py-2.5 text-white flex items-center justify-between gap-2.5"
             >
-              <div className="flex items-center gap-4 min-w-0">
-                <div className="shrink-0 pl-1">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="shrink-0 pl-0.5">
                   <NexoraRobotAvatar thinking={thinking} smiling={false} size="sm" />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-sm font-extrabold leading-tight truncate">Nexora AI Assistant</div>
-                  <div className="text-[11px] text-white/85 mt-0.5 truncate">Usually replies instantly</div>
+                  <div className="text-[13px] font-extrabold leading-tight truncate">Nexora AI Assistant</div>
+                  <div className="text-[10.5px] text-white/85 mt-0.5 truncate">Usually replies instantly</div>
                 </div>
               </div>
               <button
@@ -9919,7 +10971,7 @@ function NexoraAiAssistant({
               </button>
             </div>
 
-            <div className="p-4 space-y-3 max-h-80 overflow-y-auto bg-slate-50/70">
+            <div className="p-3.5 space-y-2.5 max-h-72 overflow-y-auto bg-slate-50/70">
               {(Array.isArray(messages) ? messages : []).map((msg) => {
                 const isUser = msg.sender === 'user';
                 return (
@@ -10243,32 +11295,32 @@ function NotificationsScreenView({
   const pendingActionCount = safeList.filter((n) => !n.resolved).length;
 
   return (
-    <div className="space-y-5">
-      <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-4">
+    <div className="space-y-4">
+      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div style={{ backgroundColor: 'var(--tf-primary-soft)', color: 'var(--tf-primary)' }} className="p-2.5 rounded-xl">
-            <Icon name="bell" className="w-5 h-5" />
+          <div style={{ backgroundColor: 'var(--tf-primary-soft)', color: 'var(--tf-primary)' }} className="p-2 rounded-xl">
+            <Icon name="bell" className="w-4 h-4" />
           </div>
           <div>
-            <h2 className="text-lg font-extrabold text-slate-900">Notifications Center</h2>
-            <p className="text-xs text-slate-500">
+            <h2 className="text-base sm:text-[17px] font-extrabold text-slate-900">Notifications Center</h2>
+            <p className="text-[11.5px] text-slate-500">
               View all task assignments, solution submissions, and emergency approval alerts in one place.
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-extrabold">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="px-2.5 py-1 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-[11.5px] font-extrabold">
             {unreadCount} Unread
           </span>
-          <span className="px-3 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-xs font-extrabold">
+          <span className="px-2.5 py-1 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 text-[11.5px] font-extrabold">
             {pendingActionCount} Pending Action
           </span>
           {unreadCount > 0 && (
             <button
               type="button"
               onClick={onMarkAllRead}
-              className="px-4 py-2 rounded-xl tf-brand-btn text-white text-xs font-extrabold cursor-pointer shadow-2xs"
+              className="px-3.5 py-1.5 rounded-xl tf-brand-btn text-white text-xs font-extrabold cursor-pointer shadow-2xs"
             >
               Mark All as Read
             </button>
@@ -10276,15 +11328,15 @@ function NotificationsScreenView({
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
-        <div className="relative flex-1 min-w-[220px] max-w-sm">
-          <Icon name="search" className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+      <div className="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-2.5">
+        <div className="relative flex-1 min-w-[200px] max-w-sm">
+          <Icon name="search" className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search notification title, ref ID, message..."
-            className="w-full pl-9 pr-3.5 py-2 rounded-xl border border-slate-200 text-xs"
+            className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs"
           />
         </div>
 
@@ -10292,7 +11344,7 @@ function NotificationsScreenView({
           <select
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
-            className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-white"
+            className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold bg-white"
           >
             <option value="ALL">All Notifications ({safeList.length})</option>
             <option value="UNREAD">Unread Only ({unreadCount})</option>
@@ -10303,7 +11355,7 @@ function NotificationsScreenView({
           <select
             value={filterType}
             onChange={(e) => setFilterType(e.target.value)}
-            className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-white"
+            className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold bg-white"
           >
             <option value="ALL">All Categories</option>
             <option value="task_assigned">Task Assigned</option>
@@ -10315,7 +11367,7 @@ function NotificationsScreenView({
 
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs divide-y divide-slate-100 overflow-hidden">
         {filteredNotifs.length === 0 ? (
-          <div className="p-12 text-center text-xs text-slate-400">
+          <div className="p-10 text-center text-xs text-slate-400">
             No notifications match the selected filters.
           </div>
         ) : (
@@ -10328,7 +11380,7 @@ function NotificationsScreenView({
             return (
               <div
                 key={n.id}
-                className={`p-5 flex flex-col gap-3 transition ${
+                className={`p-4 flex flex-col gap-2.5 transition ${
                   !n.read ? 'bg-indigo-50/35' : 'hover:bg-slate-50/70'
                 }`}
               >
@@ -10464,29 +11516,29 @@ function ActivityLogView({ currentUser, activityLogs = [], onClearLogs }) {
   };
 
   return (
-    <div className="space-y-5">
-      <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-4">
+    <div className="space-y-4">
+      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div style={{ backgroundColor: 'var(--tf-primary-soft)', color: 'var(--tf-primary)' }} className="p-2.5 rounded-xl">
-            <Icon name="activity" className="w-5 h-5" />
+          <div style={{ backgroundColor: 'var(--tf-primary-soft)', color: 'var(--tf-primary)' }} className="p-2 rounded-xl">
+            <Icon name="activity" className="w-4 h-4" />
           </div>
           <div>
-            <h2 className="text-lg font-extrabold text-slate-900">Activity Log &amp; Audit Trail</h2>
-            <p className="text-xs text-slate-500">
+            <h2 className="text-base sm:text-[17px] font-extrabold text-slate-900">Activity Log &amp; Audit Trail</h2>
+            <p className="text-[11.5px] text-slate-500">
               Chronological audit trail of task transitions, approvals, project updates, and master changes.
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
-          <span className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-xs font-extrabold">
+        <div className="flex items-center gap-2">
+          <span className="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-700 text-[11.5px] font-extrabold">
             {scopedLogs.length} Events
           </span>
           {isAdmin && safeLogs.length > 0 && (
             <button
               type="button"
               onClick={onClearLogs}
-              className="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold cursor-pointer"
+              className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold cursor-pointer"
             >
               Clear Log
             </button>
@@ -10494,22 +11546,22 @@ function ActivityLogView({ currentUser, activityLogs = [], onClearLogs }) {
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
-        <div className="relative flex-1 min-w-[220px] max-w-sm">
-          <Icon name="search" className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+      <div className="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-2.5">
+        <div className="relative flex-1 min-w-[200px] max-w-sm">
+          <Icon name="search" className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search actor, action, ref ID, details..."
-            className="w-full pl-9 pr-3.5 py-2 rounded-xl border border-slate-200 text-xs"
+            className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs"
           />
         </div>
 
         <select
           value={moduleFilter}
           onChange={(e) => setModuleFilter(e.target.value)}
-          className="px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-bold bg-white"
+          className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold bg-white"
         >
           <option value="ALL">All Modules</option>
           {moduleOptions.map((mod) => (
@@ -10521,45 +11573,45 @@ function ActivityLogView({ currentUser, activityLogs = [], onClearLogs }) {
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-x-auto">
-        <table className="w-full text-left text-xs">
+        <table className="w-full text-left text-[11.5px]">
           <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-100">
             <tr>
-              <th className="px-5 py-3.5 whitespace-nowrap">Timestamp</th>
-              <th className="px-5 py-3.5 whitespace-nowrap">Module</th>
-              <th className="px-5 py-3.5 whitespace-nowrap">Action</th>
-              <th className="px-5 py-3.5 whitespace-nowrap">Ref ID</th>
-              <th className="px-5 py-3.5">Activity Details</th>
-              <th className="px-5 py-3.5 whitespace-nowrap">Performed By</th>
+              <th className="px-4 py-3 whitespace-nowrap">Timestamp</th>
+              <th className="px-4 py-3 whitespace-nowrap">Module</th>
+              <th className="px-4 py-3 whitespace-nowrap">Action</th>
+              <th className="px-4 py-3 whitespace-nowrap">Ref ID</th>
+              <th className="px-4 py-3">Activity Details</th>
+              <th className="px-4 py-3 whitespace-nowrap">Performed By</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {scopedLogs.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-5 py-10 text-center text-slate-400">
+                <td colSpan={6} className="px-4 py-8 text-center text-slate-400">
                   No activity logs recorded for the selected filters.
                 </td>
               </tr>
             ) : (
               scopedLogs.map((log) => (
                 <tr key={log.id} className="hover:bg-slate-50/70">
-                  <td className="px-5 py-3.5 text-[11px] font-semibold text-slate-500 whitespace-nowrap">
+                  <td className="px-4 py-3 text-[10.5px] font-semibold text-slate-500 whitespace-nowrap">
                     {safeText(log.timestamp)}
                   </td>
-                  <td className="px-5 py-3.5 font-bold text-slate-800 whitespace-nowrap">
+                  <td className="px-4 py-3 font-bold text-slate-800 whitespace-nowrap">
                     {safeText(log.module)}
                   </td>
-                  <td className="px-5 py-3.5 whitespace-nowrap">
-                    <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${actionBadgeClass(log.action)}`}>
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-bold border ${actionBadgeClass(log.action)}`}>
                       {safeText(log.action)}
                     </span>
                   </td>
-                  <td className="px-5 py-3.5 font-mono font-bold text-indigo-600 whitespace-nowrap">
+                  <td className="px-4 py-3 font-mono font-bold text-indigo-600 whitespace-nowrap">
                     {safeText(log.refId, '—')}
                   </td>
-                  <td className="px-5 py-3.5 text-slate-700 leading-relaxed">
+                  <td className="px-4 py-3 text-slate-700 leading-relaxed">
                     {safeText(log.details)}
                   </td>
-                  <td className="px-5 py-3.5 whitespace-nowrap">
+                  <td className="px-4 py-3 whitespace-nowrap">
                     <div className="font-bold text-slate-900">{safeText(log.actorName)}</div>
                     <div className="text-[10px] font-semibold text-slate-400">{safeText(log.actorRole)}</div>
                   </td>
@@ -10635,6 +11687,7 @@ export default function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [aiChatOpen, setAiChatOpen] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const initialPrefs = useMemo(() => {
     try {
       const raw = window.localStorage.getItem('tf_workspace_prefs_v4');
@@ -11092,6 +12145,7 @@ export default function App() {
       ...data,
       createdBy: safeText(currentUser?.username || currentUser?.fullName || currentUser?.id),
       createdByName: safeText(currentUser?.fullName || currentUser?.username),
+      createdDate: new Date().toLocaleDateString('en-CA'),
       openedAt: '',
       openedTimestamp: null,
       solutionProvidedAt: '',
@@ -11309,28 +12363,46 @@ export default function App() {
       `}</style>
       <div
         ref={shellRef}
-        className={`min-h-screen flex transition-colors duration-200 ${
+        className={`min-h-screen flex transition-colors duration-200 overflow-x-hidden ${
           darkMode ? 'tf-dark bg-slate-950 text-slate-100' : 'bg-slate-100/80 text-slate-900'
         }`}
       >
+        {sidebarOpen && (
+          <div
+            onClick={() => setSidebarOpen(false)}
+            aria-hidden="true"
+            className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-30 lg:hidden"
+          />
+        )}
+
         <aside
-          className={`fixed inset-y-0 left-0 z-40 w-64 shrink-0 flex flex-col justify-between border-r overflow-hidden shadow-xs ${
+          className={`fixed inset-y-0 left-0 z-40 w-60 lg:w-[228px] shrink-0 flex flex-col justify-between border-r overflow-hidden shadow-xs transition-transform duration-200 ${
+            sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+          } ${
             darkMode
               ? 'bg-slate-900 border-slate-800 text-slate-200'
               : 'bg-white border-slate-200/80 text-slate-700'
           }`}
         >
-          <div className="p-5 space-y-5 overflow-y-auto no-scrollbar">
-            <div className="flex items-center justify-center px-2 py-1.5 min-h-[52px]">
+          <div className="p-4 space-y-4 overflow-y-auto no-scrollbar">
+            <div className="flex items-center justify-between lg:justify-center px-1.5 py-1 min-h-[46px]">
               {company?.logoDataUrl ? (
                 <TransparentLogo
                   src={company.logoDataUrl}
                   alt={safeText(company?.name, 'Company Logo')}
-                  className="max-h-11 max-w-full w-auto h-auto object-contain select-none"
+                  className="max-h-10 max-w-full w-auto h-auto object-contain select-none"
                 />
               ) : (
                 <NexoraBrandLogo theme={darkMode ? 'dark' : 'light'} size="md" />
               )}
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(false)}
+                aria-label="Close Navigation Menu"
+                className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <Icon name="x" className="w-4 h-4" />
+              </button>
             </div>
 
             <nav className="space-y-1">
@@ -11340,7 +12412,10 @@ export default function App() {
                   <button
                     key={item.key}
                     type="button"
-                    onClick={() => setActiveTab(item.key)}
+                    onClick={() => {
+                      setActiveTab(item.key);
+                      setSidebarOpen(false);
+                    }}
                     style={
                       isActive
                         ? {
@@ -11348,7 +12423,7 @@ export default function App() {
                           }
                         : undefined
                     }
-                    className={`w-full flex items-center justify-between gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                    className={`w-full flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl text-[11.5px] font-bold transition cursor-pointer ${
                       isActive
                         ? 'text-white shadow-md'
                         : darkMode
@@ -11356,7 +12431,7 @@ export default function App() {
                         : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                     }`}
                   >
-                    <span className="flex items-center gap-3 min-w-0">
+                    <span className="flex items-center gap-2.5 min-w-0">
                       <Icon name={item.icon} className="w-4 h-4 shrink-0" />
                       <span className="truncate">{safeText(item.label)}</span>
                     </span>
@@ -11367,24 +12442,27 @@ export default function App() {
           </div>
 
           <div
-            className={`p-4 border-t space-y-2.5 shrink-0 ${
+            className={`p-3.5 border-t space-y-2 shrink-0 ${
               darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200/80'
             }`}
           >
             <div
-              className={`px-3 py-2 rounded-xl border ${
+              className={`px-3 py-1.5 rounded-xl border ${
                 darkMode ? 'bg-slate-800 border-slate-700' : 'bg-slate-50 border-slate-200/80'
               }`}
             >
-              <div className="text-xs font-extrabold truncate">{safeText(currentUser?.fullName)}</div>
+              <div className="text-[11.5px] font-extrabold truncate">{safeText(currentUser?.fullName)}</div>
               <div style={{ color: 'var(--tf-primary, #4f46e5)' }} className="text-[10px] font-extrabold">
                 {safeText(currentUser?.role)}
               </div>
             </div>
             <button
               type="button"
-              onClick={() => setCurrentUser(null)}
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-slate-50 hover:bg-rose-50 text-slate-700 hover:text-rose-600 text-xs font-bold border border-slate-200 hover:border-rose-200 cursor-pointer transition"
+              onClick={() => {
+                setSidebarOpen(false);
+                setCurrentUser(null);
+              }}
+              className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-rose-50 text-slate-700 hover:text-rose-600 text-[11.5px] font-bold border border-slate-200 hover:border-rose-200 cursor-pointer transition"
             >
               <Icon name="logout" className="w-3.5 h-3.5" />
               Switch User / Logout
@@ -11392,25 +12470,33 @@ export default function App() {
           </div>
         </aside>
 
-        <div className="flex-1 min-w-0 pl-64 flex flex-col">
+        <div className="flex-1 min-w-0 lg:pl-[228px] flex flex-col">
           <header
-            className={`h-16 px-6 border-b flex items-center justify-between gap-4 sticky top-0 z-30 ${
+            className={`h-14 px-3.5 sm:px-5 border-b flex items-center justify-between gap-2.5 sm:gap-3 sticky top-0 z-30 ${
               darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200/80'
             }`}
           >
-            <div className="flex items-center gap-3">
-              <div className="hidden sm:flex items-center gap-2 text-xs">
-                <span className="font-semibold text-slate-500">{safeText(company?.name)}</span>
-                <span className="text-slate-300">/</span>
-                <span style={{ color: 'var(--tf-primary, #4f46e5)' }} className="font-extrabold">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(true)}
+                aria-label="Open Navigation Menu"
+                className="lg:hidden p-1.5 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer shrink-0"
+              >
+                <Icon name="menu" className="w-4 h-4" />
+              </button>
+              <div className="flex items-center gap-1.5 text-[11.5px] min-w-0 truncate">
+                <span className="hidden md:inline font-semibold text-slate-500 truncate">{safeText(company?.name)}</span>
+                <span className="hidden md:inline text-slate-300">/</span>
+                <span style={{ color: 'var(--tf-primary, #4f46e5)' }} className="font-extrabold truncate">
                   {safeText(activeNavLabel)}
                 </span>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               {showDayAndDate && (
-                <span className="px-3 py-1 rounded-xl bg-slate-100 text-slate-700 text-[11px] font-bold">
+                <span className="hidden sm:inline-flex px-2.5 py-1 rounded-xl bg-slate-100 text-slate-700 text-[10.5px] font-bold whitespace-nowrap">
                   {formatTodayPill()}
                 </span>
               )}
@@ -11418,19 +12504,19 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setLang((l) => (l === 'EN' ? 'TA' : 'EN'))}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-slate-200 bg-white text-[11px] font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
                 <Icon name="globe" className="w-3.5 h-3.5 text-indigo-600" />
-                {lang === 'EN' ? 'English' : 'தமிழ்'}
+                <span className="hidden sm:inline">{lang === 'EN' ? 'English' : 'தமிழ்'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setDarkMode((d) => !d)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-slate-200 bg-white text-[11px] font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
                 <Icon name={darkMode ? 'sun' : 'moon'} className="w-3.5 h-3.5 text-indigo-600" />
-                {darkMode ? 'Light' : 'Dark'}
+                <span className="hidden sm:inline">{darkMode ? 'Light' : 'Dark'}</span>
               </button>
 
               <div ref={paletteRef} className="relative">
@@ -11438,10 +12524,10 @@ export default function App() {
                   type="button"
                   onClick={() => setPaletteOpen((o) => !o)}
                   title="Color Theme Palette"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-slate-200 bg-white text-[11px] font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
                 >
                   <Icon name="palette" className="w-3.5 h-3.5 text-indigo-600" />
-                  <span>Color</span>
+                  <span className="hidden sm:inline">Color</span>
                 </button>
 
                 {paletteOpen && (
@@ -11480,13 +12566,13 @@ export default function App() {
                   type="button"
                   onClick={() => setNotifOpen((o) => !o)}
                   title="Notifications"
-                  className="relative p-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  className="relative p-1.5 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
                 >
                   <Icon name="bell" className="w-4 h-4 text-indigo-600" />
                   {unreadCount > 0 && (
                     <span
                       aria-label={`${unreadCount} unread notifications`}
-                      className="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-extrabold leading-none flex items-center justify-center absolute -top-1.5 -right-1.5 shadow-sm ring-2 ring-white dark:ring-slate-900"
+                      className="min-w-[17px] h-[17px] px-1 rounded-full bg-rose-600 text-white text-[9.5px] font-extrabold leading-none flex items-center justify-center absolute -top-1.5 -right-1.5 shadow-sm ring-2 ring-white dark:ring-slate-900"
                     >
                       {unreadCount > 99 ? '99+' : unreadCount}
                     </span>
@@ -11494,7 +12580,7 @@ export default function App() {
                 </button>
 
                 {notifOpen && (
-                  <div className="absolute right-0 mt-2 w-96 max-w-[92vw] bg-white text-slate-900 rounded-2xl shadow-2xl border border-slate-200 overflow-hidden z-50">
+                  <div className="absolute right-0 mt-2 w-[min(22rem,calc(100vw-1.5rem))] bg-white text-slate-900 rounded-2xl shadow-2xl border border-slate-200 overflow-hidden z-50">
                     <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-extrabold">Notifications ({myNotifications.length})</span>
@@ -11613,7 +12699,7 @@ export default function App() {
                 type="button"
                 onClick={() => setSettingsOpen(true)}
                 title="Workspace Settings & Backup"
-                className="p-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
+                className="p-1.5 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
                 <Icon name="settings" className="w-4 h-4 text-indigo-600" />
               </button>
@@ -11621,12 +12707,12 @@ export default function App() {
           </header>
 
           {backupBanner && (
-            <div className="mx-6 mt-4 px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-700">
+            <div className="mx-4 sm:mx-5 mt-3.5 px-4 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-700">
               {backupBanner}
             </div>
           )}
 
-          <main className="flex-1 p-6 max-w-[1440px] w-full mx-auto">
+          <main className="flex-1 p-3.5 sm:p-5 pb-20 sm:pb-20 max-w-[1440px] w-full mx-auto">
             {activeTab === 'dashboard' && (
               <DashboardView
                 currentUser={currentUser}
@@ -11637,7 +12723,7 @@ export default function App() {
                 nextEmergencyCode={nextEmergencyCode}
                 onCreateEmergencyTask={(payload) => {
                   const code = nextEmergencyCode;
-                  const newEmg = { id: code, code, ...payload };
+                  const newEmg = { id: code, code, createdDate: new Date().toLocaleDateString('en-CA'), ...payload };
                   setEmergencyTasks((prev) => [newEmg, ...(Array.isArray(prev) ? prev : [])]);
                   setSerials((prev) => ({
                     ...(prev || DEFAULT_SERIALS),
@@ -11815,7 +12901,7 @@ export default function App() {
                 nextEmergencyCode={nextEmergencyCode}
                 onCreateEmergencyTask={(payload) => {
                   const code = nextEmergencyCode;
-                  setEmergencyTasks((prev) => [{ id: code, code, ...payload }, ...prev]);
+                  setEmergencyTasks((prev) => [{ id: code, code, createdDate: new Date().toLocaleDateString('en-CA'), ...payload }, ...prev]);
                   setSerials((prev) => ({
                     ...(prev || DEFAULT_SERIALS),
                     emergencyNext: ((prev && prev.emergencyNext) || 105) + 1
@@ -11879,6 +12965,7 @@ export default function App() {
                 tasks={tasks}
                 emergencyTasks={emergencyTasks}
                 employees={employees}
+                departments={departments}
                 rescheduleLogs={rescheduleLogs}
               />
             )}
@@ -11939,7 +13026,7 @@ export default function App() {
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="bg-white text-slate-900 rounded-2xl max-w-[560px] w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl border border-slate-200 space-y-5"
+              className="bg-white text-slate-900 rounded-2xl max-w-[520px] w-full max-h-[90vh] overflow-y-auto p-5 shadow-2xl border border-slate-200 space-y-4"
             >
               <div className="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
                 <div>
