@@ -11144,7 +11144,7 @@ function NotificationActionControls({
   const btnSize = compact ? 'px-2.5 py-1 rounded-lg text-[11px]' : 'px-3.5 py-1.5 rounded-xl text-xs';
 
   return (
-    <div className="space-y-2 w-full">
+    <div className="space-y-2 w-full" onClick={(e) => e.stopPropagation()}>
       <div className="flex flex-wrap items-center gap-1.5">
         {isEmgApproval && (
           <>
@@ -11251,6 +11251,9 @@ function NotificationsScreenView({
   notifications = [],
   tasks = [],
   emergencyTasks = [],
+  selectedNotificationId = null,
+  selectedNotificationNonce = 0,
+  onClearSelectedNotification,
   onMarkRead,
   onMarkAllRead,
   onApproveEmergency,
@@ -11266,6 +11269,25 @@ function NotificationsScreenView({
   const [filterStatus, setFilterStatus] = useState('ALL');
   const [filterType, setFilterType] = useState('ALL');
   const [search, setSearch] = useState('');
+  const itemRefs = useRef({});
+
+  useEffect(() => {
+    if (!selectedNotificationId) return undefined;
+    setFilterStatus('ALL');
+    setFilterType('ALL');
+    setSearch('');
+    const timer = window.setTimeout(() => {
+      const targetEl = itemRefs.current[selectedNotificationId];
+      if (targetEl && typeof targetEl.scrollIntoView === 'function') {
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [selectedNotificationId, selectedNotificationNonce]);
+
+  const selectedNotification = selectedNotificationId
+    ? safeList.find((item) => item.id === selectedNotificationId) || null
+    : null;
 
   const isAdminOrTL =
     currentUser?.role === 'Admin' ||
@@ -11365,6 +11387,47 @@ function NotificationsScreenView({
         </div>
       </div>
 
+      {selectedNotification && (
+        <div className="bg-indigo-50 border border-indigo-200 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-xs">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <span className="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-extrabold shrink-0">
+              Selected Notification
+            </span>
+            <span className="text-xs font-extrabold text-indigo-900 truncate">
+              {safeText(selectedNotification.title)}
+            </span>
+            {selectedNotification.refId && (
+              <span className="px-2 py-0.5 rounded-md bg-white border border-indigo-200 text-indigo-700 font-mono text-[10px] font-bold shrink-0">
+                {safeText(selectedNotification.refId)}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                const targetEl = itemRefs.current[selectedNotification.id];
+                if (targetEl && typeof targetEl.scrollIntoView === 'function') {
+                  targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+              }}
+              className="px-2.5 py-1 rounded-lg bg-white border border-indigo-200 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100 cursor-pointer"
+            >
+              Scroll to Item
+            </button>
+            {onClearSelectedNotification && (
+              <button
+                type="button"
+                onClick={onClearSelectedNotification}
+                className="px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-600 hover:text-slate-900 cursor-pointer"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs divide-y divide-slate-100 overflow-hidden">
         {filteredNotifs.length === 0 ? (
           <div className="p-10 text-center text-xs text-slate-400">
@@ -11376,12 +11439,23 @@ function NotificationsScreenView({
             const linkedEmergency = safeEmergency.find((e) => e.id === n.refId || e.code === n.refId);
             const taskReviewState = n.reviewStatus || linkedTask?.approvalStatus || linkedEmergency?.approvalStatus;
             const addedTimeLabel = n.additionalTime || linkedTask?.additionalTime || linkedEmergency?.additionalTime;
+            const isSelected = Boolean(selectedNotificationId && n.id === selectedNotificationId);
 
             return (
               <div
                 key={n.id}
+                ref={(el) => {
+                  if (el) itemRefs.current[n.id] = el;
+                  else delete itemRefs.current[n.id];
+                }}
+                data-notification-id={n.id}
+                data-selected={isSelected ? 'true' : 'false'}
                 className={`p-4 flex flex-col gap-2.5 transition ${
-                  !n.read ? 'bg-indigo-50/35' : 'hover:bg-slate-50/70'
+                  isSelected
+                    ? 'border-l-4 border-l-indigo-600 bg-indigo-50 ring-2 ring-inset ring-indigo-500/40'
+                    : !n.read
+                    ? 'bg-indigo-50/35 hover:bg-indigo-50/50'
+                    : 'hover:bg-slate-50/70'
                 }`}
               >
                 <div className="flex items-start gap-3.5 min-w-0">
@@ -11402,6 +11476,11 @@ function NotificationsScreenView({
 
                   <div className="space-y-1 min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
+                      {isSelected && (
+                        <span className="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-extrabold">
+                          Selected
+                        </span>
+                      )}
                       {!n.read && (
                         <span className="w-2 h-2 rounded-full bg-indigo-600 shrink-0" />
                       )}
@@ -11684,6 +11763,8 @@ export default function App() {
   const [selectedTaskId, setSelectedTaskId] = useState(null);
 
   const [notifOpen, setNotifOpen] = useState(false);
+  const [selectedNotifId, setSelectedNotifId] = useState(null);
+  const [selectedNotifNonce, setSelectedNotifNonce] = useState(0);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [aiChatOpen, setAiChatOpen] = useState(false);
@@ -11724,10 +11805,17 @@ export default function App() {
   const [backupBanner, setBackupBanner] = useState('');
 
   const shellRef = useRef(null);
+  const mainScrollRef = useRef(null);
   const notifRef = useRef(null);
   const paletteRef = useRef(null);
   const aiRef = useRef(null);
   const restoreInputRef = useRef(null);
+
+  useEffect(() => {
+    if (mainScrollRef.current) {
+      mainScrollRef.current.scrollTop = 0;
+    }
+  }, [activeTab]);
 
   useEffect(() => {
     try {
@@ -12363,7 +12451,7 @@ export default function App() {
       `}</style>
       <div
         ref={shellRef}
-        className={`min-h-screen flex transition-colors duration-200 overflow-x-hidden ${
+        className={`h-screen flex overflow-hidden transition-colors duration-200 ${
           darkMode ? 'tf-dark bg-slate-950 text-slate-100' : 'bg-slate-100/80 text-slate-900'
         }`}
       >
@@ -12371,7 +12459,7 @@ export default function App() {
           <div
             onClick={() => setSidebarOpen(false)}
             aria-hidden="true"
-            className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-30 lg:hidden"
+            className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-[35] lg:hidden"
           />
         )}
 
@@ -12413,6 +12501,7 @@ export default function App() {
                     key={item.key}
                     type="button"
                     onClick={() => {
+                      setSelectedNotifId(null);
                       setActiveTab(item.key);
                       setSidebarOpen(false);
                     }}
@@ -12470,9 +12559,9 @@ export default function App() {
           </div>
         </aside>
 
-        <div className="flex-1 min-w-0 lg:pl-[228px] flex flex-col">
+        <div className="flex-1 min-w-0 h-full lg:pl-[228px] pt-14 flex flex-col">
           <header
-            className={`h-14 px-3.5 sm:px-5 border-b flex items-center justify-between gap-2.5 sm:gap-3 sticky top-0 z-30 ${
+            className={`fixed top-0 right-0 left-0 lg:left-[228px] h-14 px-3.5 sm:px-5 border-b flex items-center justify-between gap-2.5 sm:gap-3 z-30 shrink-0 ${
               darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-200/80'
             }`}
           >
@@ -12590,32 +12679,20 @@ export default function App() {
                           </span>
                         )}
                       </div>
-                      <div className="flex items-center gap-3">
-                        {unreadCount > 0 && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const visibleIds = new Set(myNotifications.map((item) => item.id));
-                              setNotifications((prev) =>
-                                prev.map((n) => (visibleIds.has(n.id) ? { ...n, read: true } : n))
-                              );
-                            }}
-                            className="text-[11px] font-bold text-slate-500 hover:text-indigo-600 hover:underline cursor-pointer"
-                          >
-                            Mark All Read
-                          </button>
-                        )}
+                      {unreadCount > 0 && (
                         <button
                           type="button"
                           onClick={() => {
-                            setNotifOpen(false);
-                            setActiveTab('notifications');
+                            const visibleIds = new Set(myNotifications.map((item) => item.id));
+                            setNotifications((prev) =>
+                              prev.map((n) => (visibleIds.has(n.id) ? { ...n, read: true } : n))
+                            );
                           }}
-                          className="text-[11px] font-bold text-indigo-600 hover:underline cursor-pointer"
+                          className="text-[11px] font-bold text-slate-500 hover:text-indigo-600 hover:underline cursor-pointer shrink-0"
                         >
-                          Open Center
+                          Mark All Read
                         </button>
-                      </div>
+                      )}
                     </div>
                     <div className="max-h-[440px] overflow-y-auto divide-y divide-slate-100">
                       {myNotifications.length === 0 ? (
@@ -12633,11 +12710,30 @@ export default function App() {
                           const addedTimeLabel =
                             n.additionalTime || linkedTask?.additionalTime || linkedEmergency?.additionalTime;
 
+                          const handleSelectNotificationFromBell = () => {
+                            setNotifications((prev) =>
+                              prev.map((item) => (item.id === n.id ? { ...item, read: true } : item))
+                            );
+                            setSelectedNotifId(n.id);
+                            setSelectedNotifNonce((c) => c + 1);
+                            setNotifOpen(false);
+                            setActiveTab('notifications');
+                          };
+
                           return (
                             <div
                               key={n.id}
-                              className={`p-3.5 text-xs space-y-2 ${
-                                !n.read ? 'bg-indigo-50/35' : 'hover:bg-slate-50/70'
+                              role="button"
+                              tabIndex={0}
+                              onClick={handleSelectNotificationFromBell}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  handleSelectNotificationFromBell();
+                                }
+                              }}
+                              className={`group p-3.5 text-xs space-y-2 cursor-pointer transition ${
+                                !n.read ? 'bg-indigo-50/35 hover:bg-indigo-50/70' : 'hover:bg-slate-50/90'
                               }`}
                             >
                               <div className="flex flex-wrap items-center gap-1.5">
@@ -12706,13 +12802,14 @@ export default function App() {
             </div>
           </header>
 
-          {backupBanner && (
-            <div className="mx-4 sm:mx-5 mt-3.5 px-4 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-700">
-              {backupBanner}
-            </div>
-          )}
+          <div ref={mainScrollRef} className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
+            {backupBanner && (
+              <div className="mx-4 sm:mx-5 mt-3.5 px-4 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-700">
+                {backupBanner}
+              </div>
+            )}
 
-          <main className="flex-1 p-3.5 sm:p-5 pb-20 sm:pb-20 max-w-[1440px] w-full mx-auto">
+            <main className="p-3.5 sm:p-5 pb-20 sm:pb-20 max-w-[1440px] w-full mx-auto">
             {activeTab === 'dashboard' && (
               <DashboardView
                 currentUser={currentUser}
@@ -12934,6 +13031,9 @@ export default function App() {
                 notifications={myNotifications}
                 tasks={tasks}
                 emergencyTasks={emergencyTasks}
+                selectedNotificationId={selectedNotifId}
+                selectedNotificationNonce={selectedNotifNonce}
+                onClearSelectedNotification={() => setSelectedNotifId(null)}
                 onMarkRead={(id) =>
                   setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)))
                 }
@@ -12989,7 +13089,8 @@ export default function App() {
                 }}
               />
             )}
-          </main>
+            </main>
+          </div>
         </div>
 
         <TaskDetailsDrawer
