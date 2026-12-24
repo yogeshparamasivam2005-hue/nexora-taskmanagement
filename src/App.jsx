@@ -82,6 +82,9 @@ const STORAGE_KEYS = {
   ACTIVITY_LOGS: 'tf_activity_logs_v3',
   RESCHEDULE_LOGS: 'tf_reschedule_logs_v3',
   PASSWORD_CHANGE_LOGS: 'tf_password_change_logs_v3',
+  AUTH_SESSION: 'tf_auth_session_v4',
+  ACTIVE_TAB: 'tf_active_tab_v4',
+  ACTIVE_REPORT: 'tf_active_report_v4',
   SNAPSHOT: 'tf_master_snapshot_v3'
 };
 
@@ -7311,7 +7314,19 @@ function ReportsView({
   const isAdmin = currentUser?.role === 'Admin';
   const isManager = currentUser?.role === 'Manager';
   const canViewManagerReport = isAdmin || isManager;
-  const [activeReport, setActiveReport] = useState('hub');
+  const [activeReport, setActiveReport] = useState(() => {
+    try {
+      return window.localStorage.getItem(STORAGE_KEYS.ACTIVE_REPORT) || 'hub';
+    } catch {
+      return 'hub';
+    }
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.ACTIVE_REPORT, activeReport);
+    } catch {}
+  }, [activeReport]);
   const [drillPopup, setDrillPopup] = useState(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [draftFilters, setDraftFilters] = useState(INITIAL_REPORT_FILTERS);
@@ -12535,8 +12550,32 @@ export default function App() {
     loadPersistentState(STORAGE_KEYS.PASSWORD_CHANGE_LOGS, [])
   );
 
-  const [currentUser, setCurrentUser] = useState(null);
-  const [activeTab, setActiveTab] = useState('dashboard');
+  const [currentUser, setCurrentUser] = useState(() => {
+    try {
+      const rawSession = window.localStorage.getItem(STORAGE_KEYS.AUTH_SESSION);
+      if (!rawSession) return null;
+      const parsedSession = JSON.parse(rawSession);
+      const savedId = safeText(parsedSession?.userId).trim();
+      const savedUsername = safeText(parsedSession?.username).trim().toLowerCase();
+      if (!savedId && !savedUsername) return null;
+      const matched = users.find(
+        (u) =>
+          u.status !== 'Inactive' &&
+          ((savedId && u.id === savedId) ||
+            (savedUsername && safeText(u.username).trim().toLowerCase() === savedUsername))
+      );
+      return matched ? stripUserAuthSecrets(matched) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [activeTab, setActiveTab] = useState(() => {
+    try {
+      return window.localStorage.getItem(STORAGE_KEYS.ACTIVE_TAB) || 'dashboard';
+    } catch {
+      return 'dashboard';
+    }
+  });
   const [selectedTaskId, setSelectedTaskId] = useState(null);
 
   const [notifOpen, setNotifOpen] = useState(false);
@@ -12599,6 +12638,48 @@ export default function App() {
       mainScrollRef.current.scrollTop = 0;
     }
   }, [activeTab]);
+
+  useEffect(() => {
+    try {
+      if (currentUser) {
+        window.localStorage.setItem(STORAGE_KEYS.ACTIVE_TAB, activeTab);
+      }
+    } catch {}
+  }, [currentUser, activeTab]);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    const latest = users.find((u) => u.id === currentUser.id);
+    if (!latest || latest.status === 'Inactive') {
+      try {
+        window.localStorage.removeItem(STORAGE_KEYS.AUTH_SESSION);
+        window.localStorage.removeItem(STORAGE_KEYS.ACTIVE_TAB);
+        window.localStorage.removeItem(STORAGE_KEYS.ACTIVE_REPORT);
+      } catch {}
+      setCurrentUser(null);
+      setActiveTab('dashboard');
+      return;
+    }
+    const perms = latest.permissions || buildRolePermissions(latest.role);
+    const isElevated = latest.role === 'Admin' || latest.role === 'Manager' || latest.role === 'Team Leader';
+    const checkView = (key, fallback) =>
+      perms && perms[key] && typeof perms[key].view === 'boolean' ? perms[key].view : fallback;
+    const allowedTabs = [
+      checkView('dashboard', true) ? 'dashboard' : null,
+      checkView('company', isElevated) ? 'company' : null,
+      checkView('clients', true) ? 'clients' : null,
+      checkView('projects', true) ? 'projects' : null,
+      checkView('tasks', true) ? 'tasks' : null,
+      checkView('emergency', true) ? 'emergency' : null,
+      checkView('notifications', true) ? 'notifications' : null,
+      checkView('activity_log', true) ? 'activity_log' : null,
+      checkView('reports', true) ? 'reports' : null,
+      checkView('users', isElevated) ? 'users' : null
+    ].filter(Boolean);
+    if (allowedTabs.length > 0 && !allowedTabs.includes(activeTab)) {
+      setActiveTab(allowedTabs[0] || 'dashboard');
+    }
+  }, [users, currentUser, activeTab]);
 
   useEffect(() => {
     try {
@@ -12946,7 +13027,21 @@ export default function App() {
           });
         }}
         onLogin={(u) => {
-          setCurrentUser(u);
+          const safeLoggedIn = stripUserAuthSecrets(u);
+          try {
+            window.localStorage.setItem(
+              STORAGE_KEYS.AUTH_SESSION,
+              JSON.stringify({
+                userId: safeLoggedIn.id,
+                username: safeLoggedIn.username,
+                loggedInAt: Date.now()
+              })
+            );
+            window.localStorage.setItem(STORAGE_KEYS.ACTIVE_TAB, 'dashboard');
+            window.localStorage.setItem(STORAGE_KEYS.ACTIVE_REPORT, 'hub');
+          } catch {}
+          setActiveTab('dashboard');
+          setCurrentUser(safeLoggedIn);
           setActivityLogs((prev) => [
             {
               id: `ACT-${Date.now()}`,
@@ -13413,6 +13508,17 @@ export default function App() {
 
   const activeNavLabel = navItems.find((i) => i.key === activeTab)?.label || 'Dashboard';
 
+  const handleManualLogout = () => {
+    setSidebarOpen(false);
+    try {
+      window.localStorage.removeItem(STORAGE_KEYS.AUTH_SESSION);
+      window.localStorage.removeItem(STORAGE_KEYS.ACTIVE_TAB);
+      window.localStorage.removeItem(STORAGE_KEYS.ACTIVE_REPORT);
+    } catch {}
+    setActiveTab('dashboard');
+    setCurrentUser(null);
+  };
+
   return (
     <AppErrorBoundary>
       <style>{`
@@ -13475,6 +13581,11 @@ export default function App() {
                     type="button"
                     onClick={() => {
                       setSelectedNotifId(null);
+                      if (item.key !== 'reports') {
+                        try {
+                          window.localStorage.setItem(STORAGE_KEYS.ACTIVE_REPORT, 'hub');
+                        } catch {}
+                      }
                       setActiveTab(item.key);
                       setSidebarOpen(false);
                     }}
@@ -13536,10 +13647,7 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => {
-                setSidebarOpen(false);
-                setCurrentUser(null);
-              }}
+              onClick={handleManualLogout}
               className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-rose-50 text-slate-700 hover:text-rose-600 text-[11.5px] font-bold border border-slate-200 hover:border-rose-200 cursor-pointer transition"
             >
               <Icon name="logout" className="w-3.5 h-3.5" />
