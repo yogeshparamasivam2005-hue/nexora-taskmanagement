@@ -6,6 +6,11 @@ import {
   exportReportExcel,
   exportReportPdf
 } from './utils/reportExport';
+import {
+  downloadTaskBulkTemplate,
+  parseTaskUploadFile
+} from './utils/excelTasks';
+import importedTaskDataset from './data/importedTasks.json';
 
 // ============================================================================
 // ERROR BOUNDARY FOR SAFE RUNTIME RECOVERY
@@ -68,25 +73,35 @@ class AppErrorBoundary extends React.Component {
 // 1. STORAGE KEYS, COLOR PALETTES & SEED DATA
 // ============================================================================
 const STORAGE_KEYS = {
-  COMPANY: 'tf_company_v3',
-  DEPARTMENTS: 'tf_departments_v3',
-  DOMAINS: 'tf_domains_v3',
-  CLIENTS: 'tf_clients_v3',
-  EMPLOYEES: 'tf_employees_v3',
-  PROJECTS: 'tf_projects_v3',
-  TASKS: 'tf_tasks_v3',
-  EMERGENCY_TASKS: 'tf_emergency_tasks_v3',
-  USERS: 'tf_users_v3',
-  SERIALS: 'tf_serials_v3',
-  NOTIFICATIONS: 'tf_notifications_v3',
-  ACTIVITY_LOGS: 'tf_activity_logs_v3',
-  RESCHEDULE_LOGS: 'tf_reschedule_logs_v3',
-  PASSWORD_CHANGE_LOGS: 'tf_password_change_logs_v3',
-  AUTH_SESSION: 'tf_auth_session_v4',
-  ACTIVE_TAB: 'tf_active_tab_v4',
-  ACTIVE_REPORT: 'tf_active_report_v4',
-  SNAPSHOT: 'tf_master_snapshot_v3'
+  COMPANY: 'tf_company_v6',
+  DEPARTMENTS: 'tf_departments_v6',
+  DOMAINS: 'tf_domains_v6',
+  CLIENTS: 'tf_clients_v6',
+  EMPLOYEES: 'tf_employees_v6',
+  PROJECTS: 'tf_projects_v6',
+  TASKS: 'tf_tasks_v6',
+  EMERGENCY_TASKS: 'tf_emergency_tasks_v6',
+  USERS: 'tf_users_v6',
+  SERIALS: 'tf_serials_v6',
+  NOTIFICATIONS: 'tf_notifications_v6',
+  ACTIVITY_LOGS: 'tf_activity_logs_v6',
+  RESCHEDULE_LOGS: 'tf_reschedule_logs_v6',
+  PASSWORD_CHANGE_LOGS: 'tf_password_change_logs_v6',
+  AUTH_SESSION: 'tf_auth_session_v6',
+  ACTIVE_TAB: 'tf_active_tab_v6',
+  ACTIVE_REPORT: 'tf_active_report_v6',
+  SNAPSHOT: 'tf_master_snapshot_v6'
 };
+
+// One-time cache reset so all clients pick up the imported Master Data cleanly
+try {
+  if (typeof window !== 'undefined' && window.localStorage && !window.localStorage.getItem('tf_imported_master_v6')) {
+    Object.keys(window.localStorage)
+      .filter((k) => k.startsWith('tf_') && k !== 'tf_workspace_prefs_v4' && k !== 'tf_bot_scale_v4')
+      .forEach((k) => window.localStorage.removeItem(k));
+    window.localStorage.setItem('tf_imported_master_v6', '1');
+  }
+} catch {}
 
 const COLOR_PALETTES = [
   {
@@ -124,225 +139,85 @@ const COLOR_PALETTES = [
 ];
 
 const DEFAULT_COMPANY = {
-  name: 'Techconz Nexora Technologies Pvt Ltd',
-  tagline: 'Enterprise Operations & Delivery Suite',
-  gstin: '33AABCT4829K1Z5',
-  email: 'yogeshparamasivam2005@gmail.com',
-  phone: '+91 422 249 8810',
-  address: 'TIDEL Park IT SEZ, Peelamedu, Coimbatore, Tamil Nadu 641014',
+  name: 'Techconz Nexora Private Limited',
+  tagline: 'www.techconzs.com • Coimbatore, Tamil Nadu',
+  gstin: 'AX001',
+  email: 'info@techconzs.com',
+  phone: '9940005469',
+  address: 'Rathinam Techzone, Near Rathinam Grand Hall, Eachanari, Coimbatore, Tamil Nadu, India - 641021',
   logoDataUrl: ''
 };
 
 const DEFAULT_DEPARTMENTS = [
-  { id: 'DPT-101', name: 'Enterprise ERP & Cloud', head: 'Karthik Subramanian', status: 'Active' },
-  { id: 'DPT-102', name: 'Client Implementation & Support', head: 'Arun Prakash', status: 'Active' },
-  { id: 'DPT-103', name: 'UI/UX & Product Engineering', head: 'Suresh Babu', status: 'Active' },
-  { id: 'DPT-104', name: 'Quality Assurance & Data Ops', head: 'Priya Dharshini', status: 'Active' }
+  { id: 'DEPT001', name: 'ADMIN', head: 'VEERAMANI K', status: 'Active' },
+  { id: 'DEPT002', name: 'WEB DEVELOPMENT', head: 'BALAMURUGAN S', status: 'Active' },
+  { id: 'DEPT003', name: 'MOBILE APPLICATION', head: 'Yogesh', status: 'Active' },
+  { id: 'DEPT004', name: 'ERP', head: 'BALAMURUGAN S', status: 'Active' },
+  { id: 'DEPT005', name: 'SALES MARKETING', head: 'VEERAMANI K', status: 'Active' },
+  { id: 'DEPT006', name: 'FINANCE', head: 'VEERAMANI K', status: 'Active' },
+  { id: 'DEPT007', name: 'DevOps', head: 'GOPAL GRV', status: 'Active' }
 ];
 
 const DEFAULT_DOMAINS = [
-  { id: 'DOM001', name: 'Manufacturing & ERP', status: 'Active' },
-  { id: 'DOM002', name: 'Supply Chain & Logistics', status: 'Active' },
-  { id: 'DOM003', name: 'Industrial IoT & Analytics', status: 'Active' },
-  { id: 'DOM004', name: 'HRMS & Payroll', status: 'Active' },
-  { id: 'DOM005', name: 'FinTech & Banking', status: 'Active' },
-  { id: 'DOM006', name: 'Healthcare & Pharma', status: 'Active' },
-  { id: 'DOM007', name: 'Retail & E-Commerce', status: 'Active' },
-  { id: 'DOM008', name: 'SaaS & Cloud Platform', status: 'Active' }
+  { id: 'DOM001', name: 'MOBILE APP', status: 'Active' },
+  { id: 'DOM002', name: 'WEB APP', status: 'Active' },
+  { id: 'DOM003', name: 'SAP', status: 'Active' }
 ];
 
 const COUNTRIES_LIST = [
-  'India',
-  'United States',
-  'United Kingdom',
-  'United Arab Emirates',
-  'Singapore',
-  'Germany',
-  'Australia',
-  'Canada',
-  'Saudi Arabia'
+  'India', 'Afghanistan', 'Albania', 'Algeria', 'Andorra', 'Angola', 'Antigua and Barbuda', 'Argentina', 'Armenia',
+  'Australia', 'Austria', 'Azerbaijan', 'Bahamas', 'Bahrain', 'Bangladesh', 'Barbados', 'Belarus', 'Belgium',
+  'Belize', 'Benin', 'Bhutan', 'Bolivia', 'Bosnia and Herzegovina', 'Botswana', 'Brazil', 'Brunei', 'Bulgaria',
+  'Burkina Faso', 'Burundi', 'Cabo Verde', 'Cambodia', 'Cameroon', 'Canada', 'Central African Republic', 'Chad',
+  'Chile', 'China', 'Colombia', 'Comoros', 'Congo', 'Costa Rica', 'Croatia', 'Cuba', 'Cyprus', 'Czech Republic',
+  'Denmark', 'Djibouti', 'Dominica', 'Dominican Republic', 'Ecuador', 'Egypt', 'El Salvador', 'Equatorial Guinea',
+  'Eritrea', 'Estonia', 'Eswatini', 'Ethiopia', 'Fiji', 'Finland', 'France', 'Gabon', 'Gambia', 'Georgia',
+  'Germany', 'Ghana', 'Greece', 'Grenada', 'Guatemala', 'Guinea', 'Guinea-Bissau', 'Guyana', 'Haiti', 'Honduras',
+  'Hungary', 'Iceland', 'Indonesia', 'Iran', 'Iraq', 'Ireland', 'Israel', 'Italy', 'Jamaica', 'Japan', 'Jordan',
+  'Kazakhstan', 'Kenya', 'Kiribati', 'Kuwait', 'Kyrgyzstan', 'Laos', 'Latvia', 'Lebanon', 'Lesotho', 'Liberia',
+  'Libya', 'Liechtenstein', 'Lithuania', 'Luxembourg', 'Madagascar', 'Malawi', 'Malaysia', 'Maldives', 'Mali',
+  'Malta', 'Marshall Islands', 'Mauritania', 'Mauritius', 'Mexico', 'Micronesia', 'Moldova', 'Monaco', 'Mongolia',
+  'Montenegro', 'Morocco', 'Mozambique', 'Myanmar', 'Namibia', 'Nauru', 'Nepal', 'Netherlands', 'New Zealand',
+  'Nicaragua', 'Niger', 'Nigeria', 'North Korea', 'North Macedonia', 'Norway', 'Oman', 'Pakistan', 'Palau',
+  'Palestine', 'Panama', 'Papua New Guinea', 'Paraguay', 'Peru', 'Philippines', 'Poland', 'Portugal', 'Qatar',
+  'Romania', 'Russia', 'Rwanda', 'Saint Kitts and Nevis', 'Saint Lucia', 'Saint Vincent and the Grenadines',
+  'Samoa', 'San Marino', 'Sao Tome and Principe', 'Saudi Arabia', 'Senegal', 'Serbia', 'Seychelles',
+  'Sierra Leone', 'Singapore', 'Slovakia', 'Slovenia', 'Solomon Islands', 'Somalia', 'South Africa', 'South Korea',
+  'South Sudan', 'Spain', 'Sri Lanka', 'Sudan', 'Suriname', 'Sweden', 'Switzerland', 'Syria', 'Taiwan',
+  'Tajikistan', 'Tanzania', 'Thailand', 'Timor-Leste', 'Togo', 'Tonga', 'Trinidad and Tobago', 'Tunisia',
+  'Turkey', 'Turkmenistan', 'Tuvalu', 'Uganda', 'Ukraine', 'United Arab Emirates', 'United Kingdom', 'United States',
+  'Uruguay', 'Uzbekistan', 'Vanuatu', 'Vatican City', 'Venezuela', 'Vietnam', 'Yemen', 'Zambia', 'Zimbabwe'
 ];
 
 const DEFAULT_CLIENTS = [
-  {
-    id: 'CLT-101',
-    name: 'Apex Precision Manufacturing Ltd',
-    contactPerson: 'Senthil Nathan',
-    phone: '+91 98430 44110',
-    email: 'senthil@apexprecision.co.in',
-    gstin: '33AAACA7123L1Z8',
-    city: 'Chennai & Coimbatore',
-    status: 'Active'
-  },
-  {
-    id: 'CLT-102',
-    name: 'Kovai Agro & Food Exports Pvt Ltd',
-    contactPerson: 'Meenakshi Sundaram',
-    phone: '+91 98430 55220',
-    email: 'it@kovaiagro.com',
-    gstin: '33AABCK9021M1Z2',
-    city: 'Coimbatore',
-    status: 'Active'
-  },
-  {
-    id: 'CLT-103',
-    name: 'Sri Murugan Engineering Works',
-    contactPerson: 'Balaji Viswanathan',
-    phone: '+91 98431 66330',
-    email: 'balaji@smengg.in',
-    gstin: '33AAICS4481P1Z9',
-    city: 'Tiruppur',
-    status: 'Active'
-  },
-  {
-    id: 'CLT-104',
-    name: 'Kongu Textile Mills Pvt Ltd',
-    contactPerson: 'Kavitha Natarajan',
-    phone: '+91 98432 77440',
-    email: 'systems@kongutextiles.com',
-    gstin: '33AABCK3190R1Z4',
-    city: 'Erode',
-    status: 'Active'
-  },
-  {
-    id: 'CLT-105',
-    name: 'Southern Castings & Foundries Ltd',
-    contactPerson: 'Raghavan Krishnan',
-    phone: '+91 98433 88550',
-    email: 'erp@southerncastings.in',
-    gstin: '33AAACS6012Q1Z1',
-    city: 'Coimbatore',
-    status: 'Active'
-  },
-  {
-    id: 'CLT-106',
-    name: 'BlueWave Cold Chain Logistics',
-    contactPerson: 'Anitha Rajendran',
-    phone: '+91 98434 99660',
-    email: 'ops@bluewavecoldchain.com',
-    gstin: '33AAACB8841K1Z6',
-    city: 'Chennai',
-    status: 'Active'
-  }
+  { id: 'CLI001', name: 'V-Tork Controls', contactPerson: 'VP', phone: '7598718922', email: 'sales@vtorkcontrols.com', gstin: 'TXSMP001', city: 'Coimbatore', state: 'Tamil Nadu', country: 'India', website: 'http://vtorkcontrols.com', status: 'Active' },
+  { id: 'CLI002', name: 'Energy Fitness and Sports', contactPerson: 'a', phone: '9655205377', email: 'info@energyfitness.com', gstin: '', city: 'Coimbatore', state: 'Tamil Nadu', country: 'India', website: 'https://www.energyfitness.in', status: 'Active' },
+  { id: 'CLI003', name: 'Chennai Hitech Engineering (P) Ltd', contactPerson: 'a', phone: '8838622330', email: 'skr@chennaihitech.com', gstin: '', city: 'Chennai', state: 'Tamil Nadu', country: 'India', website: 'https://www.chennaihitech.com', status: 'Active' },
+  { id: 'CLI004', name: 'Kemach Equipments Pvt Ltd', contactPerson: 'a', phone: '9778412529', email: 'info@kemach.in', gstin: '', city: 'Ernakulam', state: 'Kerala', country: 'India', website: 'https://www.kemachequipments.com', status: 'Active' },
+  { id: 'CLI005', name: 'Haima Services Trading and Cont.', contactPerson: 'Mani', phone: '9003723111', email: 'hscserv@omantel.net.om', gstin: '', city: 'Muscut', state: 'Muscut', country: 'Oman', website: 'https://haimaservices.com', status: 'Active' },
+  { id: 'CLI006', name: 'Mazain Sohar Trading Company LLC', contactPerson: 'a', phone: '9689548842', email: 'info@mazainsohar.com', gstin: '', city: 'Sohar', state: 'Sohar', country: 'Oman', website: 'https://mazaintrading.com', status: 'Active' },
+  { id: 'CLI007', name: 'Dar al Obaidani', contactPerson: 'Mani', phone: '7991314912', email: 'info@alobaidani.com', gstin: '', city: 'Azaiba', state: 'Azaiba', country: 'Oman', website: 'www.alobaidhani.com', status: 'Active' },
+  { id: 'CLI008', name: 'Fabrication test company', contactPerson: 'test', phone: '9043193521', email: 'info@techconzs.com', gstin: '12345', city: 'Coimbatore', state: 'Tamil Nadu', country: 'India', website: 'www.techconzs.com', status: 'Active' },
+  { id: 'CLI009', name: 'Techconzs Nexora Pvt Ltd', contactPerson: 'Bala', phone: '9003723111', email: 'bala@techconzs.com', gstin: '', city: 'Coimbatore', state: 'Tamil Nadu', country: 'India', website: 'https://techconzs.com/', status: 'Active' },
+  { id: 'CLI010', name: 'Nikavi', contactPerson: 'Bharath', phone: '9047225000', email: 'info@nikavi.in', gstin: '', city: 'Coimbatore', state: 'Tamil Nadu', country: 'India', website: 'https://nikavi.in/', status: 'Active' },
+  { id: 'CLI011', name: 'CTC PRAEZISION TOOLS', contactPerson: 'Pradeep', phone: '1234567890', email: 'pradeep@techconzs.com', gstin: '', city: 'Bengaluru', state: 'Karnataka', country: 'India', website: 'https://thectcgroup.in/', status: 'Active' },
+  { id: 'CLI012', name: 'Kayal', contactPerson: 'kayal', phone: '8888888888', email: 'kayalfood@gmail.com', gstin: '', city: 'Madurai', state: 'Tamil Nadu', country: 'India', website: 'nil', status: 'Active' },
+  { id: 'CLI013', name: 'Shaleem Petroleum', contactPerson: 'Anand', phone: '9682411731', email: 'info@shaleem.co', gstin: '', city: 'Ghala', state: 'Muscut', country: 'Oman', website: 'https://shaleem.co/', status: 'Active' }
 ];
 
 const DEFAULT_EMPLOYEES = [
-  {
-    id: 'EMP-100',
-    code: 'EMP-100',
-    name: 'Rajeshwari Menon',
-    designation: 'Delivery Manager',
-    department: 'Enterprise Operations',
-    email: 'rajeshwari@techconznexora.in',
-    phone: '+91 98422 10001',
-    status: 'Active'
-  },
-  {
-    id: 'EMP-110',
-    code: 'EMP-110',
-    name: 'Vikramaditya Rao',
-    designation: 'Operations Manager',
-    department: 'Client Delivery & QA',
-    email: 'vikram@techconznexora.in',
-    phone: '+91 98422 10002',
-    status: 'Active'
-  },
-  {
-    id: 'EMP-101',
-    code: 'EMP-101',
-    name: 'Karthik Subramanian',
-    designation: 'Team Leader',
-    department: 'Enterprise ERP & Cloud',
-    managerId: 'EMP-100',
-    managerName: 'Rajeshwari Menon',
-    email: 'karthik@techconznexora.in',
-    phone: '+91 98422 10011',
-    status: 'Active'
-  },
-  {
-    id: 'EMP-102',
-    code: 'EMP-102',
-    name: 'Navin Kumar',
-    designation: 'Senior Full-Stack Engineer',
-    department: 'Enterprise ERP & Cloud',
-    email: 'navin@techconznexora.in',
-    phone: '+91 98422 10012',
-    status: 'Active'
-  },
-  {
-    id: 'EMP-103',
-    code: 'EMP-103',
-    name: 'Divya Krishnan',
-    designation: 'Product & Analytics Specialist',
-    department: 'UI/UX & Product Engineering',
-    email: 'divya@techconznexora.in',
-    phone: '+91 98422 10013',
-    status: 'Active'
-  },
-  {
-    id: 'EMP-104',
-    code: 'EMP-104',
-    name: 'Arun Prakash',
-    designation: 'Team Leader',
-    department: 'Client Implementation & Support',
-    managerId: 'EMP-110',
-    managerName: 'Vikramaditya Rao',
-    email: 'arun@techconznexora.in',
-    phone: '+91 98422 10014',
-    status: 'Active'
-  },
-  {
-    id: 'EMP-105',
-    code: 'EMP-105',
-    name: 'Priya Dharshini',
-    designation: 'QA & Automation Lead',
-    department: 'Quality Assurance & Data Ops',
-    email: 'priya@techconznexora.in',
-    phone: '+91 98422 10015',
-    status: 'Active'
-  },
-  {
-    id: 'EMP-106',
-    code: 'EMP-106',
-    name: 'Aravindhan R',
-    designation: 'Implementation & Support Engineer',
-    department: 'Client Implementation & Support',
-    email: 'aravind@techconznexora.in',
-    phone: '+91 98422 10016',
-    status: 'Active'
-  },
-  {
-    id: 'EMP-107',
-    code: 'EMP-107',
-    name: 'Suresh Babu',
-    designation: 'Team Leader',
-    department: 'UI/UX & Product Engineering',
-    managerId: 'EMP-100',
-    managerName: 'Rajeshwari Menon',
-    email: 'suresh@techconznexora.in',
-    phone: '+91 98422 10017',
-    status: 'Active'
-  },
-  {
-    id: 'EMP-108',
-    code: 'EMP-108',
-    name: 'Deepak Raj',
-    designation: 'Backend & ERP Engineer',
-    department: 'Enterprise ERP & Cloud',
-    email: 'deepak@techconznexora.in',
-    phone: '+91 98422 10018',
-    status: 'Active'
-  },
-  {
-    id: 'EMP-109',
-    code: 'EMP-109',
-    name: 'Keerthana S',
-    designation: 'Frontend & UI Engineer',
-    department: 'UI/UX & Product Engineering',
-    email: 'keerthana@techconznexora.in',
-    phone: '+91 98422 10019',
-    status: 'Active'
-  }
+  { id: 'EMPC001', code: 'EMPC001', name: 'System Admin', designation: 'Development IT', department: 'ADMIN', email: 'admin@techconz.com', phone: '', branch: 'COIMBATORE', city: '', state: 'Tamil Nadu', country: 'India', status: 'Active' },
+  { id: 'EMPC002', code: 'EMPC002', name: 'VEERAMANI K', designation: 'Manager', department: 'ADMIN', email: 'veeramani@techconz.com', phone: '9043193521', branch: 'COIMBATORE', city: 'Coimbatore', state: 'Tamil Nadu', country: 'India', status: 'Active' },
+  { id: 'EMPC004', code: 'EMPC004', name: 'BALAMURUGAN S', designation: 'Team Leader', department: 'WEB DEVELOPMENT', managerId: 'EMPC002', managerName: 'VEERAMANI K', email: 'bala@techconz.com', phone: '9876543210', branch: 'COIMBATORE', city: 'Rasipuram', state: 'Tamil Nadu', country: 'India', status: 'Active' },
+  { id: 'EMPC014', code: 'EMPC014', name: 'Yogesh', designation: 'Team Leader', department: 'MOBILE APPLICATION', managerId: 'EMPC002', managerName: 'VEERAMANI K', email: 'yogesh@techconz.com', phone: '9524818552', branch: 'COIMBATORE', city: 'COIMBATORE', state: 'Tamil Nadu', country: 'India', status: 'Active' },
+  { id: 'EMPC003', code: 'EMPC003', name: 'YOGA SUNDER S', designation: 'Software Engineer', department: 'WEB DEVELOPMENT', managerId: 'EMPC004', managerName: 'BALAMURUGAN S', email: 'yogasunder@techconzs.com', phone: '1234567890', branch: 'COIMBATORE', city: 'Coimbatore', state: 'Tamil Nadu', country: 'India', status: 'Active' },
+  { id: 'EMPC005', code: 'EMPC005', name: 'CHELLA PANDI R', designation: 'Software Engineer', department: 'WEB DEVELOPMENT', managerId: 'EMPC004', managerName: 'BALAMURUGAN S', email: 'chellapandi@techconz.com', phone: '6380010967', branch: 'COIMBATORE', city: 'coimbatore', state: 'Tamil Nadu', country: 'India', status: 'Active' },
+  { id: 'EMPC007', code: 'EMPC007', name: 'THIYAGU S', designation: 'Fullstack Software Developer', department: 'WEB DEVELOPMENT', managerId: 'EMPC004', managerName: 'BALAMURUGAN S', email: 'thiyagu@techconz.com', phone: '', branch: 'COIMBATORE', city: '', state: 'Tamil Nadu', country: 'India', status: 'Active' },
+  { id: 'EMPC008', code: 'EMPC008', name: 'GOPAL GRV', designation: 'DevOps Associate', department: 'DevOps', managerId: 'EMPC002', managerName: 'VEERAMANI K', email: 'gopal@techconz.com', phone: '', branch: 'COIMBATORE', city: '', state: 'Tamil Nadu', country: 'India', status: 'Active' },
+  { id: 'EMPC009', code: 'EMPC009', name: 'VISHWARAM J', designation: 'Associate Software Engineer', department: 'WEB DEVELOPMENT', managerId: 'EMPC014', managerName: 'Yogesh', email: 'vishwa@techconz.com', phone: '1234567890', branch: 'COIMBATORE', city: 'Salem', state: 'Tamil Nadu', country: 'India', status: 'Active' },
+  { id: 'EMPC010', code: 'EMPC010', name: 'BARATH S', designation: 'Associate Software Engineer', department: 'WEB DEVELOPMENT', managerId: 'EMPC004', managerName: 'BALAMURUGAN S', email: 'barath@techconzs.com', phone: '1234567890', branch: 'COIMBATORE', city: 'Tirupur', state: 'Tamil Nadu', country: 'India', status: 'Active' },
+  { id: 'EMPC011', code: 'EMPC011', name: 'SUFIYAN S', designation: 'Associate Software Engineer', department: 'WEB DEVELOPMENT', managerId: 'EMPC004', managerName: 'BALAMURUGAN S', email: 'sufiyan@techconz.com', phone: '', branch: 'COIMBATORE', city: '', state: 'Tamil Nadu', country: 'India', status: 'Active' },
+  { id: 'EMPC013', code: 'EMPC013', name: 'DHEVADHARSHINI', designation: 'Associate Software Engineer', department: 'WEB DEVELOPMENT', managerId: 'EMPC004', managerName: 'BALAMURUGAN S', email: 'dhevadharshini@techconz.com', phone: '9987650125', branch: 'COIMBATORE', city: 'coimbatore', state: 'Tamil Nadu', country: 'India', status: 'Active' }
 ];
 
 const USER_AUTH_MODULES = [
@@ -575,945 +450,69 @@ function stripUserAuthSecrets(u) {
 }
 
 const DEFAULT_USERS = [
-  {
-    id: 'USR-101',
-    username: 'admin',
-    fullName: 'System Administrator',
-    role: 'Admin',
-    phone: '9842210000',
-    email: 'yogeshparamasivam2005@gmail.com',
-    employeeId: '',
-    status: 'Active',
-    permissions: buildRolePermissions('Admin')
-  },
-  {
-    id: 'USR-111',
-    username: 'rajeshwari',
-    fullName: 'Rajeshwari Menon',
-    role: 'Manager',
-    employeeId: 'EMP-100',
-    status: 'Active',
-    permissions: buildRolePermissions('Manager')
-  },
-  {
-    id: 'USR-112',
-    username: 'vikram',
-    fullName: 'Vikramaditya Rao',
-    role: 'Manager',
-    employeeId: 'EMP-110',
-    status: 'Active',
-    permissions: buildRolePermissions('Manager')
-  },
-  {
-    id: 'USR-102',
-    username: 'karthik',
-    fullName: 'Karthik Subramanian',
-    role: 'Team Leader',
-    employeeId: 'EMP-101',
-    status: 'Active',
-    permissions: buildRolePermissions('Team Leader')
-  },
-  {
-    id: 'USR-103',
-    username: 'navin',
-    fullName: 'Navin Kumar',
-    role: 'Employee',
-    employeeId: 'EMP-102',
-    status: 'Active',
-    permissions: buildRolePermissions('Employee')
-  },
-  {
-    id: 'USR-104',
-    username: 'divya',
-    fullName: 'Divya Krishnan',
-    role: 'Employee',
-    employeeId: 'EMP-103',
-    status: 'Active',
-    permissions: buildRolePermissions('Employee')
-  },
-  {
-    id: 'USR-105',
-    username: 'priya',
-    fullName: 'Priya Dharshini',
-    role: 'Employee',
-    employeeId: 'EMP-105',
-    status: 'Active',
-    permissions: buildRolePermissions('Employee')
-  },
-  {
-    id: 'USR-106',
-    username: 'aravind',
-    fullName: 'Aravindhan R',
-    role: 'Employee',
-    employeeId: 'EMP-106',
-    status: 'Active',
-    permissions: buildRolePermissions('Employee')
-  },
-  {
-    id: 'USR-107',
-    username: 'arun',
-    fullName: 'Arun Prakash',
-    role: 'Team Leader',
-    employeeId: 'EMP-104',
-    status: 'Active',
-    permissions: buildRolePermissions('Team Leader')
-  },
-  {
-    id: 'USR-108',
-    username: 'suresh',
-    fullName: 'Suresh Babu',
-    role: 'Team Leader',
-    employeeId: 'EMP-107',
-    status: 'Active',
-    permissions: buildRolePermissions('Team Leader')
-  },
-  {
-    id: 'USR-109',
-    username: 'deepak',
-    fullName: 'Deepak Raj',
-    role: 'Employee',
-    employeeId: 'EMP-108',
-    status: 'Active',
-    permissions: buildRolePermissions('Employee')
-  },
-  {
-    id: 'USR-110',
-    username: 'keerthana',
-    fullName: 'Keerthana S',
-    role: 'Employee',
-    employeeId: 'EMP-109',
-    status: 'Active',
-    permissions: buildRolePermissions('Employee')
-  }
+  { id: 'USER001', username: 'USER001', fullName: 'System Admin', role: 'Admin', phone: '', email: 'admin@techconz.com', employeeId: 'EMPC001', status: 'Active', permissions: buildRolePermissions('Admin') },
+  { id: 'USER002', username: 'USER002', fullName: 'VEERAMANI K', role: 'Manager', phone: '9043193521', email: 'veeramani@techconz.com', employeeId: 'EMPC002', status: 'Active', permissions: buildRolePermissions('Manager') },
+  { id: 'USER004', username: 'USER004', fullName: 'BALAMURUGAN S', role: 'Team Leader', phone: '9876543210', email: 'bala@techconz.com', employeeId: 'EMPC004', status: 'Active', permissions: buildRolePermissions('Team Leader') },
+  { id: 'USER0014', username: 'USER0014', fullName: 'Yogesh', role: 'Team Leader', phone: '9524818552', email: 'yogesh@techconz.com', employeeId: 'EMPC014', status: 'Active', permissions: buildRolePermissions('Team Leader') },
+  { id: 'USER003', username: 'USER003', fullName: 'YOGA SUNDER S', role: 'Employee', phone: '1234567890', email: 'yogasunder@techconzs.com', employeeId: 'EMPC003', status: 'Active', permissions: buildRolePermissions('Employee') },
+  { id: 'USER005', username: 'USER005', fullName: 'CHELLA PANDI R', role: 'Employee', phone: '6380010967', email: 'chellapandi@techconz.com', employeeId: 'EMPC005', status: 'Active', permissions: buildRolePermissions('Employee') },
+  { id: 'USER007', username: 'USER007', fullName: 'THIYAGU S', role: 'Employee', phone: '', email: 'thiyagu@techconz.com', employeeId: 'EMPC007', status: 'Active', permissions: buildRolePermissions('Employee') },
+  { id: 'USER008', username: 'USER008', fullName: 'GOPAL GRV', role: 'Employee', phone: '', email: 'gopal@techconz.com', employeeId: 'EMPC008', status: 'Active', permissions: buildRolePermissions('Employee') },
+  { id: 'USER009', username: 'USER009', fullName: 'VISHWARAM J', role: 'Employee', phone: '1234567890', email: 'vishwa@techconz.com', employeeId: 'EMPC009', status: 'Active', permissions: buildRolePermissions('Employee') },
+  { id: 'USER010', username: 'USER010', fullName: 'BARATH S', role: 'Employee', phone: '1234567890', email: 'barath@techconzs.com', employeeId: 'EMPC010', status: 'Active', permissions: buildRolePermissions('Employee') },
+  { id: 'USER011', username: 'USER011', fullName: 'SUFIYAN S', role: 'Employee', phone: '', email: 'sufiyan@techconz.com', employeeId: 'EMPC011', status: 'Active', permissions: buildRolePermissions('Employee') },
+  { id: 'USER013', username: 'USER013', fullName: 'DHEVADHARSHINI', role: 'Employee', phone: '9987650125', email: 'dhevadharshini@techconz.com', employeeId: 'EMPC013', status: 'Active', permissions: buildRolePermissions('Employee') }
 ].map((u) => migrateUserWithoutPlaintext(u));
 
 const DEFAULT_PROJECTS = [
-  {
-    id: 'PRJ-101',
-    code: 'PRJ-101',
-    name: 'ERP Inventory & Billing Portal',
-    clientId: 'CLT-101',
-    clientName: 'Apex Precision Manufacturing Ltd',
-    domain: 'Manufacturing & ERP',
-    country: 'India',
-    department: 'Enterprise ERP & Cloud',
-    projectManagerId: 'EMP-101',
-    projectManagerName: 'Karthik Subramanian',
-    startDate: '2026-11-01',
-    endDate: '2026-12-30',
-    description: 'End-to-end GST e-invoice, dispatch gate pass, and multi-warehouse inventory portal.',
-    status: 'Active'
-  },
-  {
-    id: 'PRJ-102',
-    code: 'PRJ-102',
-    name: 'Vendor Self-Service & PO Hub',
-    clientId: 'CLT-102',
-    clientName: 'Kovai Agro & Food Exports Pvt Ltd',
-    domain: 'Supply Chain & Logistics',
-    country: 'United Arab Emirates',
-    department: 'Client Implementation & Support',
-    projectManagerId: 'EMP-104',
-    projectManagerName: 'Arun Prakash',
-    startDate: '2026-11-15',
-    endDate: '2027-01-15',
-    description: 'Supplier purchase order acknowledgment, ASN dispatch schedule, and GRN tracking.',
-    status: 'Active'
-  },
-  {
-    id: 'PRJ-103',
-    code: 'PRJ-103',
-    name: 'Shopfloor QC & Scrap Analytics',
-    clientId: 'CLT-103',
-    clientName: 'Sri Murugan Engineering Works',
-    domain: 'Industrial IoT & Analytics',
-    country: 'India',
-    department: 'UI/UX & Product Engineering',
-    projectManagerId: 'EMP-107',
-    projectManagerName: 'Suresh Babu',
-    startDate: '2026-12-01',
-    endDate: '2027-02-10',
-    description: 'Real-time CNC batch inspection logs, rejection reason codes, and scrap cost alerts.',
-    status: 'Active'
-  },
-  {
-    id: 'PRJ-104',
-    code: 'PRJ-104',
-    name: 'Multi-Branch Payroll & Attendance Sync',
-    clientId: 'CLT-104',
-    clientName: 'Kongu Textile Mills Pvt Ltd',
-    domain: 'HRMS & Payroll',
-    country: 'Singapore',
-    department: 'Client Implementation & Support',
-    projectManagerId: 'EMP-104',
-    projectManagerName: 'Arun Prakash',
-    startDate: '2026-12-05',
-    endDate: '2027-02-28',
-    description: 'Biometric shift punch reconciliation, OT ledger calculation, and PF/ESI statutory export.',
-    status: 'Active'
-  },
-  {
-    id: 'PRJ-105',
-    code: 'PRJ-105',
-    name: 'Heat-Treatment Furnace Batch & Costing',
-    clientId: 'CLT-105',
-    clientName: 'Southern Castings & Foundries Ltd',
-    domain: 'Manufacturing & ERP',
-    country: 'India',
-    department: 'Enterprise ERP & Cloud',
-    projectManagerId: 'EMP-101',
-    projectManagerName: 'Karthik Subramanian',
-    startDate: '2026-12-08',
-    endDate: '2027-03-10',
-    description: 'Track furnace charge logs, metallurgical test certificates, and per-ton conversion cost.',
-    status: 'Completed'
-  },
-  {
-    id: 'PRJ-106',
-    code: 'PRJ-106',
-    name: 'Reefer Fleet Route & Temperature Alert Hub',
-    clientId: 'CLT-106',
-    clientName: 'BlueWave Cold Chain Logistics',
-    domain: 'Supply Chain & Logistics',
-    country: 'United Arab Emirates',
-    department: 'UI/UX & Product Engineering',
-    projectManagerId: 'EMP-107',
-    projectManagerName: 'Suresh Babu',
-    startDate: '2026-12-10',
-    endDate: '2027-03-20',
-    description: 'Monitor cold-room trip milestones, detention billing, and excursion escalation alerts.',
-    status: 'Active'
-  },
-  {
-    id: 'PRJ-107',
-    code: 'PRJ-107',
-    name: 'Subcontracting & BOM Cost Rollup Workflow',
-    clientId: 'CLT-101',
-    clientName: 'Apex Precision Manufacturing Ltd',
-    domain: 'Manufacturing & ERP',
-    country: 'India',
-    department: 'Enterprise ERP & Cloud',
-    projectManagerId: 'EMP-101',
-    projectManagerName: 'Karthik Subramanian',
-    startDate: '2026-12-11',
-    endDate: '2027-03-25',
-    description: 'Job-work challan issue, material return reconciliation, and multi-level BOM cost rollup.',
-    status: 'Active'
-  },
-  {
-    id: 'PRJ-108',
-    code: 'PRJ-108',
-    name: 'Export Order & Packing List Automation',
-    clientId: 'CLT-102',
-    clientName: 'Kovai Agro & Food Exports Pvt Ltd',
-    domain: 'Supply Chain & Logistics',
-    country: 'United Arab Emirates',
-    department: 'Client Implementation & Support',
-    projectManagerId: 'EMP-104',
-    projectManagerName: 'Arun Prakash',
-    startDate: '2026-12-12',
-    endDate: '2027-03-30',
-    description: 'Automated commercial invoice, container allocation, and shipment milestone tracking.',
-    status: 'Completed'
-  },
-  {
-    id: 'PRJ-109',
-    code: 'PRJ-109',
-    name: 'Loom Efficiency & Yarn Wastage Telemetry',
-    clientId: 'CLT-104',
-    clientName: 'Kongu Textile Mills Pvt Ltd',
-    domain: 'Industrial IoT & Analytics',
-    country: 'India',
-    department: 'UI/UX & Product Engineering',
-    projectManagerId: 'EMP-107',
-    projectManagerName: 'Suresh Babu',
-    startDate: '2026-10-10',
-    endDate: '2026-12-05',
-    description: 'Automated weft-breakage alerts, loom runtime efficiency KPIs, and yarn wastage reports.',
-    status: 'Completed'
-  },
-  {
-    id: 'PRJ-110',
-    code: 'PRJ-110',
-    name: 'Cold-Storage Energy & Compliance Audit Suite',
-    clientId: 'CLT-106',
-    clientName: 'BlueWave Cold Chain Logistics',
-    domain: 'SaaS & Cloud Platform',
-    country: 'Singapore',
-    department: 'Quality Assurance & Data Ops',
-    projectManagerId: 'EMP-104',
-    projectManagerName: 'Arun Prakash',
-    startDate: '2026-10-15',
-    endDate: '2026-12-10',
-    description: 'Chiller power consumption logs, HACCP audit sign-offs, and automated compliance certificates.',
-    status: 'Completed'
-  }
+  { id: 'PROJ001', code: 'PROJ001', name: 'CHPL ERP', clientId: 'CLI003', clientName: 'Chennai Hitech Engineering (P) Ltd', domain: 'WEB APP', country: 'India', department: 'WEB DEVELOPMENT', managerId: 'EMPC002', managerName: 'VEERAMANI K', projectManagerId: 'EMPC004', projectManagerName: 'BALAMURUGAN S', startDate: '2025-12-01', endDate: '2026-12-31', description: 'Product: NEXORA-ENTERPRISE • Scopes: Sales, Purchase, Production, Quality', status: 'Active' },
+  { id: 'PROJ002', code: 'PROJ002', name: 'EFS ERP', clientId: 'CLI002', clientName: 'Energy Fitness and Sports', domain: 'WEB APP', country: 'India', department: 'WEB DEVELOPMENT', managerId: 'EMPC002', managerName: 'VEERAMANI K', projectManagerId: 'EMPC004', projectManagerName: 'BALAMURUGAN S', startDate: '2026-04-01', endDate: '2026-12-31', description: 'Product: NEXORA-ENTERPRISE • Scopes: Sales, Purchase, Finance', status: 'Active' },
+  { id: 'PROJ003', code: 'PROJ003', name: 'V-TORK ERP', clientId: 'CLI001', clientName: 'V-Tork Controls', domain: 'WEB APP', country: 'India', department: 'WEB DEVELOPMENT', managerId: 'EMPC002', managerName: 'VEERAMANI K', projectManagerId: 'EMPC004', projectManagerName: 'BALAMURUGAN S', startDate: '2025-11-01', endDate: '2026-12-31', description: 'Product: NEXORA-ENTERPRISE • Scopes: Sales, Purchase', status: 'Active' },
+  { id: 'PROJ004', code: 'PROJ004', name: 'OBAIDANI ERP', clientId: 'CLI007', clientName: 'Dar al Obaidani', domain: 'WEB APP', country: 'Oman', department: 'WEB DEVELOPMENT', managerId: 'EMPC002', managerName: 'VEERAMANI K', projectManagerId: 'EMPC004', projectManagerName: 'BALAMURUGAN S', startDate: '2026-01-01', endDate: '2027-03-10', description: 'Product: NEXORA-ENTERPRISE • Scopes: Sales, Purchase, Production, Finance, Payroll', status: 'Active' },
+  { id: 'PROJ005', code: 'PROJ005', name: 'Fabricator', clientId: 'CLI008', clientName: 'Fabrication test company', domain: 'WEB APP', country: 'India', department: 'MOBILE APPLICATION', managerId: 'EMPC002', managerName: 'VEERAMANI K', projectManagerId: 'EMPC014', projectManagerName: 'Yogesh', startDate: '2026-10-01', endDate: '2027-02-28', description: 'Product: fabricator • Scopes: Sales, Purchase, Production, Finance, Quality, Sub-Contract', status: 'Active' },
+  { id: 'PROJ006', code: 'PROJ006', name: 'Nexora AuditOne', clientId: 'CLI009', clientName: 'Techconzs Nexora Pvt Ltd', domain: 'WEB APP', country: 'India', department: 'WEB DEVELOPMENT', managerId: 'EMPC002', managerName: 'VEERAMANI K', projectManagerId: 'EMPC004', projectManagerName: 'BALAMURUGAN S', startDate: '2026-10-29', endDate: '2026-11-30', description: 'Product: Nexora-AuditOne', status: 'Active' },
+  { id: 'PROJ007', code: 'PROJ007', name: 'Nexora JewelOne', clientId: 'CLI009', clientName: 'Techconzs Nexora Pvt Ltd', domain: 'WEB APP', country: 'India', department: 'WEB DEVELOPMENT', managerId: 'EMPC002', managerName: 'VEERAMANI K', projectManagerId: 'EMPC004', projectManagerName: 'BALAMURUGAN S', startDate: '2026-10-29', endDate: '2026-11-30', description: 'Product: Nexora JewelOne', status: 'Active' },
+  { id: 'PROJ008', code: 'PROJ008', name: 'Nexora Kemach', clientId: 'CLI004', clientName: 'Kemach Equipments Pvt Ltd', domain: 'WEB APP', country: 'India', department: 'MOBILE APPLICATION', managerId: 'EMPC002', managerName: 'VEERAMANI K', projectManagerId: 'EMPC014', projectManagerName: 'Yogesh', startDate: '2026-08-01', endDate: '2026-11-30', description: 'Product: kemach • Scopes: Sales, Purchase, Finance', status: 'Active' },
+  { id: 'PROJ009', code: 'PROJ009', name: 'Nexora Engage', clientId: 'CLI010', clientName: 'Nikavi', domain: 'WEB APP', country: 'India', department: 'WEB DEVELOPMENT', managerId: 'EMPC002', managerName: 'VEERAMANI K', projectManagerId: 'EMPC004', projectManagerName: 'BALAMURUGAN S', startDate: '2026-09-01', endDate: '2026-12-31', description: 'Product: Nexora-Engage • Scopes: Sales, Purchase, Whatapp intergration, SAP Integration, TeleCalling / My Operator, Bio-Metric Integration, Reports, Vehicle Management, Attendance Management, Assets / Expense Management', status: 'Active' },
+  { id: 'PROJ010', code: 'PROJ010', name: 'Mazian ERP', clientId: 'CLI006', clientName: 'Mazain Sohar Trading Company LLC', domain: 'WEB APP', country: 'Oman', department: 'WEB DEVELOPMENT', managerId: 'EMPC002', managerName: 'VEERAMANI K', projectManagerId: 'EMPC004', projectManagerName: 'BALAMURUGAN S', startDate: '2026-01-02', endDate: '2026-12-31', description: 'Product: Nexora-Enterprises • Scopes: Sales, Purchase, Finance, Reports', status: 'Active' },
+  { id: 'PROJ011', code: 'PROJ011', name: 'Nexora CRM', clientId: 'CLI011', clientName: 'CTC PRAEZISION TOOLS', domain: 'WEB APP', country: 'India', department: 'WEB DEVELOPMENT', managerId: 'EMPC002', managerName: 'VEERAMANI K', projectManagerId: 'EMPC004', projectManagerName: 'BALAMURUGAN S', startDate: '2026-10-01', endDate: '2026-12-31', description: 'Product: Nexora-CRM', status: 'Active' },
+  { id: 'PROJ012', code: 'PROJ012', name: 'Nexora CivilOne', clientId: 'CLI010', clientName: 'Nikavi', domain: 'WEB APP', country: 'India', department: 'WEB DEVELOPMENT', managerId: 'EMPC002', managerName: 'VEERAMANI K', projectManagerId: 'EMPC004', projectManagerName: 'BALAMURUGAN S', startDate: '2026-07-01', endDate: '2026-12-31', description: 'Product: Nexora -CivilOne • Scopes: Inbound / Outbound, Attendance Management, Reports', status: 'Active' },
+  { id: 'PROJ013', code: 'PROJ013', name: 'Nexora TechCare', clientId: 'CLI009', clientName: 'Techconzs Nexora Pvt Ltd', domain: 'WEB APP', country: 'India', department: 'WEB DEVELOPMENT', managerId: 'EMPC002', managerName: 'VEERAMANI K', projectManagerId: 'EMPC004', projectManagerName: 'BALAMURUGAN S', startDate: '2026-10-01', endDate: '2026-12-31', description: 'Product: Nexora- TechCare • Scopes: Sales, Purchase, Production, Finance, Service', status: 'Active' },
+  { id: 'PROJ014', code: 'PROJ014', name: 'Nexora FoodOne', clientId: 'CLI009', clientName: 'Techconzs Nexora Pvt Ltd', domain: 'WEB APP', country: 'India', department: 'WEB DEVELOPMENT', managerId: 'EMPC002', managerName: 'VEERAMANI K', projectManagerId: 'EMPC004', projectManagerName: 'BALAMURUGAN S', startDate: '2026-11-05', endDate: '2026-12-31', description: 'Product: Nexora - FoodOne • Scopes: Sales, Purchase, Production', status: 'Active' },
+  { id: 'PROJ015', code: 'PROJ015', name: 'Nexora RealOne', clientId: 'CLI009', clientName: 'Techconzs Nexora Pvt Ltd', domain: 'WEB APP', country: 'India', department: 'WEB DEVELOPMENT', managerId: 'EMPC002', managerName: 'VEERAMANI K', projectManagerId: 'EMPC004', projectManagerName: 'BALAMURUGAN S', startDate: '2026-11-05', endDate: '2026-12-31', description: 'Product: Nexora - RealOne • Scopes: Sales, Purchase, Production', status: 'Active' },
+  { id: 'PROJ016', code: 'PROJ016', name: 'Nexora SalesB2B', clientId: 'CLI012', clientName: 'Kayal', domain: 'WEB APP', country: 'India', department: 'MOBILE APPLICATION', managerId: 'EMPC002', managerName: 'VEERAMANI K', projectManagerId: 'EMPC014', projectManagerName: 'Yogesh', startDate: '2026-11-01', endDate: '2027-05-31', description: 'Product: Nexora sales • Scopes: Finance, Sales, Business panter, Reports', status: 'Active' },
+  { id: 'PROJ017', code: 'PROJ017', name: 'Nexora POS', clientId: 'CLI012', clientName: 'Kayal', domain: 'WEB APP', country: 'India', department: 'MOBILE APPLICATION', managerId: 'EMPC002', managerName: 'VEERAMANI K', projectManagerId: 'EMPC014', projectManagerName: 'Yogesh', startDate: '2026-11-01', endDate: '2027-05-31', description: 'Product: Nexora POS • Scopes: Production, Purchase, Sales, Finance, Quality, Reports, Business panter', status: 'Active' },
+  { id: 'PROJ018', code: 'PROJ018', name: 'Payroll', clientId: 'CLI009', clientName: 'Techconzs Nexora Pvt Ltd', domain: 'WEB APP', country: 'India', department: 'MOBILE APPLICATION', managerId: 'EMPC002', managerName: 'VEERAMANI K', projectManagerId: 'EMPC014', projectManagerName: 'Yogesh', startDate: '2026-10-01', endDate: '2026-12-31', description: 'Product: payroll • Scopes: Payroll, Reports', status: 'Active' },
+  { id: 'PROJ019', code: 'PROJ019', name: 'Nexora Lubrication', clientId: 'CLI009', clientName: 'Techconzs Nexora Pvt Ltd', domain: 'WEB APP', country: 'India', department: 'MOBILE APPLICATION', managerId: 'EMPC002', managerName: 'VEERAMANI K', projectManagerId: 'EMPC014', projectManagerName: 'Yogesh', startDate: '2026-11-19', endDate: '2027-02-28', description: 'Product: Max Lubrication • Scopes: Sales, Purchase, Production, Finance, Quality, Sub-Contract, Reports, Business panter', status: 'Active' },
+  { id: 'PROJ020', code: 'PROJ020', name: 'HIAMA ERP', clientId: 'CLI005', clientName: 'Haima Services Trading and Cont.', domain: 'WEB APP', country: 'Oman', department: 'WEB DEVELOPMENT', managerId: 'EMPC002', managerName: 'VEERAMANI K', projectManagerId: 'EMPC004', projectManagerName: 'BALAMURUGAN S', startDate: '2024-12-24', endDate: '2026-12-31', description: 'Product: Nexora-Enterprises • Scopes: Purchase, Reports', status: 'Active' },
+  { id: 'PROJ021', code: 'PROJ021', name: 'Shaleem ERP', clientId: 'CLI013', clientName: 'Shaleem Petroleum', domain: 'WEB APP', country: 'Oman', department: 'WEB DEVELOPMENT', managerId: 'EMPC002', managerName: 'VEERAMANI K', projectManagerId: 'EMPC004', projectManagerName: 'BALAMURUGAN S', startDate: '2026-10-01', endDate: '2026-12-31', description: 'Product: Nexora-Enterprises • Scopes: Sales, Purchase', status: 'Active' },
+  { id: 'PROJ022', code: 'PROJ022', name: 'Nexora HRMS', clientId: 'CLI009', clientName: 'Techconzs Nexora Pvt Ltd', domain: 'WEB APP', country: 'India', department: 'MOBILE APPLICATION', managerId: 'EMPC002', managerName: 'VEERAMANI K', projectManagerId: 'EMPC014', projectManagerName: 'Yogesh', startDate: '2026-12-01', endDate: '2027-03-31', description: 'Product: Nexora HRMS • Scopes: Payroll', status: 'Active' },
+  { id: 'PROJ023', code: 'PROJ023', name: 'Nexora Saas', clientId: 'CLI009', clientName: 'Techconzs Nexora Pvt Ltd', domain: 'WEB APP', country: 'India', department: 'WEB DEVELOPMENT', managerId: 'EMPC002', managerName: 'VEERAMANI K', projectManagerId: 'EMPC004', projectManagerName: 'BALAMURUGAN S', startDate: '2026-12-01', endDate: '2027-03-31', description: 'Product: Nexora SaaS', status: 'Active' },
+  { id: 'PROJ024', code: 'PROJ024', name: 'Nexora TempleOne', clientId: 'CLI009', clientName: 'Techconzs Nexora Pvt Ltd', domain: 'WEB APP', country: 'India', department: 'WEB DEVELOPMENT', managerId: 'EMPC002', managerName: 'VEERAMANI K', projectManagerId: 'EMPC004', projectManagerName: 'BALAMURUGAN S', startDate: '2026-12-29', endDate: '2027-01-30', description: 'Product: Nexora TempleOne • Scopes: Finance, Assets / Expense Management, Business panter', status: 'Active' }
 ];
 
-const DEFAULT_TASKS = [
-  {
-    id: 'TSK-101',
-    code: 'TSK-101',
-    projectId: 'PRJ-101',
-    title: 'GST Invoice PDF & E-Way Bill API Integration',
-    description: 'Integrate GST e-invoice JSON payload generator and verify QR code output.',
-    createdBy: 'karthik',
-    createdByName: 'Karthik Subramanian',
-    assigneeId: 'EMP-102',
-    assigneeName: 'Navin Kumar',
-    priority: 'High',
-    expectedTime: '2:00',
-    openedAt: '10:30 AM',
-    openedTimestamp: Date.now() - 3 * 3600 * 1000,
-    solutionProvidedAt: '01:30 PM',
-    workDoneTime: '3:00',
-    status: 'Solution Provided',
-    checklist: [
-      { id: 'c1', text: 'Configure GST sandbox credentials', done: true },
-      { id: 'c2', text: 'Verify tax invoice PDF layout', done: true }
-    ],
-    attachments: [],
-    comments: []
-  },
-  {
-    id: 'TSK-102',
-    code: 'TSK-102',
-    projectId: 'PRJ-101',
-    title: 'Warehouse Stock Ledger Reconciliation',
-    description: 'Reconcile opening/closing stock movements across Coimbatore & Chennai depots.',
-    createdBy: 'karthik',
-    createdByName: 'Karthik Subramanian',
-    assigneeId: 'EMP-108',
-    assigneeName: 'Deepak Raj',
-    priority: 'Medium',
-    expectedTime: '1:30',
-    openedAt: '09:45 AM',
-    openedTimestamp: Date.now() - 2 * 3600 * 1000,
-    solutionProvidedAt: '11:00 AM',
-    workDoneTime: '1:15',
-    status: 'Close',
-    checklist: [],
-    attachments: [],
-    comments: []
-  },
-  {
-    id: 'TSK-103',
-    code: 'TSK-103',
-    projectId: 'PRJ-102',
-    title: 'Supplier PO Acknowledgment Webhook',
-    description: 'Build webhook listener for vendor delivery date confirmations.',
-    createdBy: 'arun',
-    createdByName: 'Arun Prakash',
-    assigneeId: 'EMP-106',
-    assigneeName: 'Aravindhan R',
-    priority: 'Medium',
-    expectedTime: '1:00',
-    openedAt: '',
-    openedTimestamp: null,
-    solutionProvidedAt: '',
-    workDoneTime: '',
-    status: 'Assigned',
-    checklist: [],
-    attachments: [],
-    comments: []
-  },
-  {
-    id: 'TSK-104',
-    code: 'TSK-104',
-    projectId: 'PRJ-103',
-    title: 'CNC Batch Rejection Defect Matrix UI',
-    description: 'Create interactive shift-wise defect breakdown table and trend filters.',
-    createdBy: 'suresh',
-    createdByName: 'Suresh Babu',
-    assigneeId: 'EMP-103',
-    assigneeName: 'Divya Krishnan',
-    priority: 'High',
-    expectedTime: '2:00',
-    openedAt: '09:15 AM',
-    openedTimestamp: Date.now() - 90 * 60 * 1000,
-    solutionProvidedAt: '',
-    workDoneTime: '',
-    status: 'Processing',
-    checklist: [],
-    attachments: [],
-    comments: []
-  },
-  {
-    id: 'TSK-105',
-    code: 'TSK-105',
-    projectId: 'PRJ-103',
-    title: 'Shopfloor Scrap Trend Chart Component',
-    description: 'Build responsive shift scrap comparison chart for production heads.',
-    createdBy: 'suresh',
-    createdByName: 'Suresh Babu',
-    assigneeId: 'EMP-109',
-    assigneeName: 'Keerthana S',
-    priority: 'Medium',
-    expectedTime: '1:30',
-    openedAt: '11:00 AM',
-    openedTimestamp: Date.now() - 45 * 60 * 1000,
-    solutionProvidedAt: '',
-    workDoneTime: '',
-    status: 'Open',
-    checklist: [],
-    attachments: [],
-    comments: []
-  },
-  {
-    id: 'TSK-106',
-    code: 'TSK-106',
-    projectId: 'PRJ-104',
-    title: 'Biometric Shift Punch Reconciliation Script',
-    description: 'Match 3-shift loom floor attendance logs against roster exceptions.',
-    createdBy: 'arun',
-    createdByName: 'Arun Prakash',
-    assigneeId: 'EMP-106',
-    assigneeName: 'Aravindhan R',
-    priority: 'High',
-    expectedTime: '2:30',
-    openedAt: '08:30 AM',
-    openedTimestamp: Date.now() - 4 * 3600 * 1000,
-    solutionProvidedAt: '10:30 AM',
-    workDoneTime: '2:00',
-    status: 'Solution Provided',
-    checklist: [],
-    attachments: [],
-    comments: []
-  },
-  {
-    id: 'TSK-107',
-    code: 'TSK-107',
-    projectId: 'PRJ-104',
-    title: 'PF & ESI Challan Register Validation',
-    description: 'Validate wage ceiling rules and export statutory challan CSV.',
-    createdBy: 'arun',
-    createdByName: 'Arun Prakash',
-    assigneeId: 'EMP-105',
-    assigneeName: 'Priya Dharshini',
-    priority: 'Low',
-    expectedTime: '1:15',
-    openedAt: '09:00 AM',
-    openedTimestamp: Date.now() - 5 * 3600 * 1000,
-    solutionProvidedAt: '10:15 AM',
-    workDoneTime: '1:15',
-    status: 'Close',
-    checklist: [],
-    attachments: [],
-    comments: []
-  },
-  {
-    id: 'TSK-108',
-    code: 'TSK-108',
-    projectId: 'PRJ-105',
-    title: 'Furnace Charge Weight & Alloy Ratio Entry Screen',
-    description: 'Build batch charge entry form with auto-calculated alloy composition checks.',
-    createdBy: 'karthik',
-    createdByName: 'Karthik Subramanian',
-    assigneeId: 'EMP-108',
-    assigneeName: 'Deepak Raj',
-    priority: 'High',
-    expectedTime: '2:00',
-    openedAt: '09:30 AM',
-    openedTimestamp: Date.now() - 75 * 60 * 1000,
-    solutionProvidedAt: '11:20 AM',
-    workDoneTime: '1:50',
-    status: 'Close',
-    checklist: [],
-    attachments: [],
-    comments: []
-  },
-  {
-    id: 'TSK-114',
-    code: 'TSK-114',
-    projectId: 'PRJ-105',
-    title: 'Metallurgical Lab Test Certificate PDF Generator',
-    description: 'Generate signed chemical & tensile strength test certificate PDF per furnace heat number.',
-    createdBy: 'karthik',
-    createdByName: 'Karthik Subramanian',
-    assigneeId: 'EMP-102',
-    assigneeName: 'Navin Kumar',
-    priority: 'High',
-    expectedTime: '2:15',
-    openedAt: '11:30 AM',
-    openedTimestamp: Date.now() - 3 * 3600 * 1000,
-    solutionProvidedAt: '01:35 PM',
-    workDoneTime: '2:05',
-    status: 'Close',
-    checklist: [],
-    attachments: [],
-    comments: []
-  },
-  {
-    id: 'TSK-115',
-    code: 'TSK-115',
-    projectId: 'PRJ-105',
-    title: 'Per-Ton Power & Fuel Cost Allocation Report',
-    description: 'Reconcile furnace kWh and LPG consumption against completed casting batch tonnage.',
-    createdBy: 'karthik',
-    createdByName: 'Karthik Subramanian',
-    assigneeId: 'EMP-105',
-    assigneeName: 'Priya Dharshini',
-    priority: 'Medium',
-    expectedTime: '1:30',
-    openedAt: '02:00 PM',
-    openedTimestamp: Date.now() - 2 * 3600 * 1000,
-    solutionProvidedAt: '03:20 PM',
-    workDoneTime: '1:20',
-    status: 'Close',
-    checklist: [],
-    attachments: [],
-    comments: []
-  },
-  {
-    id: 'TSK-109',
-    code: 'TSK-109',
-    projectId: 'PRJ-106',
-    title: 'Reefer Trip Temperature Alert Rules',
-    description: 'Configure cold-chain excursion alerts for UAE & export shipments.',
-    createdBy: 'suresh',
-    createdByName: 'Suresh Babu',
-    assigneeId: 'EMP-109',
-    assigneeName: 'Keerthana S',
-    priority: 'Medium',
-    expectedTime: '1:45',
-    openedAt: '10:00 AM',
-    openedTimestamp: Date.now() - 2 * 3600 * 1000,
-    solutionProvidedAt: '11:40 AM',
-    workDoneTime: '1:40',
-    status: 'Solution Provided',
-    checklist: [],
-    attachments: [],
-    comments: []
-  },
-  {
-    id: 'TSK-110',
-    code: 'TSK-110',
-    projectId: 'PRJ-107',
-    title: 'Job-Work Challan Issue & Scrap Variance Flow',
-    description: 'Validate outward material issue vs finished goods receipt and scrap variance.',
-    createdBy: 'karthik',
-    createdByName: 'Karthik Subramanian',
-    assigneeId: 'EMP-102',
-    assigneeName: 'Navin Kumar',
-    priority: 'High',
-    expectedTime: '2:00',
-    openedAt: '',
-    openedTimestamp: null,
-    solutionProvidedAt: '',
-    workDoneTime: '',
-    status: 'Assigned',
-    checklist: [
-      { id: 'c110-1', text: 'Check outward challan sequence', done: false },
-      { id: 'c110-2', text: 'Verify scrap variance formula', done: false }
-    ],
-    attachments: [],
-    comments: []
-  },
-  {
-    id: 'TSK-111',
-    code: 'TSK-111',
-    projectId: 'PRJ-107',
-    title: 'Multi-Level BOM Cost Rollup Engine',
-    description: 'Compute sub-assembly raw material + conversion cost across BOM levels.',
-    createdBy: 'karthik',
-    createdByName: 'Karthik Subramanian',
-    assigneeId: 'EMP-108',
-    assigneeName: 'Deepak Raj',
-    priority: 'High',
-    expectedTime: '2:30',
-    openedAt: '09:10 AM',
-    openedTimestamp: Date.now() - 2 * 3600 * 1000,
-    solutionProvidedAt: '',
-    workDoneTime: '',
-    status: 'Processing',
-    checklist: [
-      { id: 'c111-1', text: 'Map parent-child item BOM tree', done: true },
-      { id: 'c111-2', text: 'Test circular BOM guard', done: false }
-    ],
-    attachments: [],
-    comments: []
-  },
-  {
-    id: 'TSK-112',
-    code: 'TSK-112',
-    projectId: 'PRJ-108',
-    title: 'Export Packing List & Dispatch Approval Flow',
-    description: 'Generate carton-wise packing summary and route dispatch sign-off.',
-    createdBy: 'arun',
-    createdByName: 'Arun Prakash',
-    assigneeId: 'EMP-106',
-    assigneeName: 'Aravindhan R',
-    priority: 'Medium',
-    expectedTime: '1:30',
-    openedAt: '08:45 AM',
-    openedTimestamp: Date.now() - 3 * 3600 * 1000,
-    solutionProvidedAt: '10:15 AM',
-    workDoneTime: '1:30',
-    status: 'Solution Provided',
-    checklist: [
-      { id: 'c112-1', text: 'Verify net & gross weight totals', done: true }
-    ],
-    attachments: [],
-    comments: []
-  },
-  {
-    id: 'TSK-113',
-    code: 'TSK-113',
-    projectId: 'PRJ-108',
-    title: 'Customer SO to Dispatch Gate Pass Audit',
-    description: 'Trace Sales Order → Delivery Challan → Gate Pass closure status.',
-    createdBy: 'arun',
-    createdByName: 'Arun Prakash',
-    assigneeId: 'EMP-105',
-    assigneeName: 'Priya Dharshini',
-    priority: 'Low',
-    expectedTime: '1:15',
-    openedAt: '09:00 AM',
-    openedTimestamp: Date.now() - 4 * 3600 * 1000,
-    solutionProvidedAt: '10:10 AM',
-    workDoneTime: '1:10',
-    status: 'Close',
-    checklist: [],
-    attachments: [],
-    comments: []
-  },
-  {
-    id: 'TSK-116',
-    code: 'TSK-116',
-    projectId: 'PRJ-108',
-    title: 'Container Stuffing & Customs Invoice Checklist',
-    description: 'Validate HS codes, container seal numbers, and export bill of lading summary.',
-    createdBy: 'arun',
-    createdByName: 'Arun Prakash',
-    assigneeId: 'EMP-106',
-    assigneeName: 'Aravindhan R',
-    priority: 'High',
-    expectedTime: '2:00',
-    openedAt: '10:30 AM',
-    openedTimestamp: Date.now() - 3 * 3600 * 1000,
-    solutionProvidedAt: '12:15 PM',
-    workDoneTime: '1:45',
-    status: 'Close',
-    checklist: [],
-    attachments: [],
-    comments: []
-  },
-  {
-    id: 'TSK-117',
-    code: 'TSK-117',
-    projectId: 'PRJ-109',
-    title: 'PLC Loom Sensor MQTT Ingestion Pipeline',
-    description: 'Capture live RPM and weft-stop events across 120 air-jet looms.',
-    createdBy: 'suresh',
-    createdByName: 'Suresh Babu',
-    assigneeId: 'EMP-103',
-    assigneeName: 'Divya Krishnan',
-    priority: 'High',
-    expectedTime: '2:30',
-    openedAt: '09:00 AM',
-    openedTimestamp: Date.now() - 5 * 3600 * 1000,
-    solutionProvidedAt: '11:20 AM',
-    workDoneTime: '2:20',
-    status: 'Close',
-    checklist: [],
-    attachments: [],
-    comments: []
-  },
-  {
-    id: 'TSK-118',
-    code: 'TSK-118',
-    projectId: 'PRJ-109',
-    title: 'Shift-Wise Yarn Wastage & Efficiency Heatmap',
-    description: 'Display loom shed efficiency percentages and top stoppage reasons per shift.',
-    createdBy: 'suresh',
-    createdByName: 'Suresh Babu',
-    assigneeId: 'EMP-109',
-    assigneeName: 'Keerthana S',
-    priority: 'Medium',
-    expectedTime: '1:45',
-    openedAt: '11:30 AM',
-    openedTimestamp: Date.now() - 3 * 3600 * 1000,
-    solutionProvidedAt: '01:05 PM',
-    workDoneTime: '1:35',
-    status: 'Close',
-    checklist: [],
-    attachments: [],
-    comments: []
-  },
-  {
-    id: 'TSK-119',
-    code: 'TSK-119',
-    projectId: 'PRJ-109',
-    title: 'Supervisor Mobile Alert Threshold Configuration',
-    description: 'Trigger instant alert when loom efficiency drops below 82% for 15 minutes.',
-    createdBy: 'suresh',
-    createdByName: 'Suresh Babu',
-    assigneeId: 'EMP-105',
-    assigneeName: 'Priya Dharshini',
-    priority: 'Low',
-    expectedTime: '1:00',
-    openedAt: '02:00 PM',
-    openedTimestamp: Date.now() - 2 * 3600 * 1000,
-    solutionProvidedAt: '02:55 PM',
-    workDoneTime: '0:55',
-    status: 'Close',
-    checklist: [],
-    attachments: [],
-    comments: []
-  },
-  {
-    id: 'TSK-120',
-    code: 'TSK-120',
-    projectId: 'PRJ-110',
-    title: 'Chiller Compressor Energy Meter Integration',
-    description: 'Log hourly compressor load and defrost cycle power metrics.',
-    createdBy: 'arun',
-    createdByName: 'Arun Prakash',
-    assigneeId: 'EMP-108',
-    assigneeName: 'Deepak Raj',
-    priority: 'High',
-    expectedTime: '2:00',
-    openedAt: '09:15 AM',
-    openedTimestamp: Date.now() - 4 * 3600 * 1000,
-    solutionProvidedAt: '11:05 AM',
-    workDoneTime: '1:50',
-    status: 'Close',
-    checklist: [],
-    attachments: [],
-    comments: []
-  },
-  {
-    id: 'TSK-121',
-    code: 'TSK-121',
-    projectId: 'PRJ-110',
-    title: 'HACCP Cold-Chain Audit Sign-Off & Archive Export',
-    description: 'Compile chamber temperature logs and QA sign-off certificates for export auditors.',
-    createdBy: 'arun',
-    createdByName: 'Arun Prakash',
-    assigneeId: 'EMP-106',
-    assigneeName: 'Aravindhan R',
-    priority: 'Medium',
-    expectedTime: '1:30',
-    openedAt: '11:15 AM',
-    openedTimestamp: Date.now() - 2 * 3600 * 1000,
-    solutionProvidedAt: '12:40 PM',
-    workDoneTime: '1:25',
-    status: 'Close',
-    checklist: [],
-    attachments: [],
-    comments: []
-  }
-];
+const DEFAULT_TASKS = [];
 
-const DEFAULT_EMERGENCY_TASKS = [
-  {
-    id: 'EMG-101',
-    code: 'EMG-101',
-    projectId: 'PRJ-101',
-    projectName: 'PRJ-101 • ERP Inventory & Billing Portal',
-    title: 'Urgent Dispatch Challan Print Fix at Client Gate',
-    clientLocation: 'Apex Plant - Guindy, Chennai',
-    employeeId: 'EMP-102',
-    employeeName: 'Navin Kumar',
-    managerId: 'EMP-101',
-    managerName: 'Karthik Subramanian',
-    startTime: '10:30',
-    endTime: '12:30',
-    workStatus: 'In Progress',
-    approvalStatus: 'Pending TL Approval',
-    createdAt: '11:33 AM'
-  },
-  {
-    id: 'EMG-102',
-    code: 'EMG-102',
-    projectId: 'PRJ-103',
-    projectName: 'PRJ-103 • Shopfloor QC & Scrap Analytics',
-    title: 'Emergency QC Audit Export Fix Before Export Shipment',
-    clientLocation: 'Sri Murugan Unit 2 - Tiruppur',
-    employeeId: 'EMP-109',
-    employeeName: 'Keerthana S',
-    managerId: 'EMP-107',
-    managerName: 'Suresh Babu',
-    startTime: '09:00',
-    endTime: '10:30',
-    workStatus: 'Completed',
-    approvalStatus: 'Approved',
-    createdAt: '09:05 AM'
-  },
-  {
-    id: 'EMG-103',
-    code: 'EMG-103',
-    projectId: 'PRJ-104',
-    projectName: 'PRJ-104 • Multi-Branch Payroll & Attendance Sync',
-    title: 'Night-Shift Biometric Device Sync Recovery',
-    clientLocation: 'Kongu Mills - Perundurai, Erode',
-    employeeId: 'EMP-106',
-    employeeName: 'Aravindhan R',
-    managerId: 'EMP-104',
-    managerName: 'Arun Prakash',
-    startTime: '07:30',
-    endTime: '09:00',
-    workStatus: 'Completed',
-    approvalStatus: 'Approved',
-    createdAt: '07:35 AM'
-  },
-  {
-    id: 'EMG-104',
-    code: 'EMG-104',
-    projectId: 'PRJ-107',
-    projectName: 'PRJ-107 • Subcontracting & BOM Cost Rollup Workflow',
-    title: 'Urgent Job-Work Return Challan Stock Mismatch Fix',
-    clientLocation: 'Apex Precision Plant - Coimbatore',
-    employeeId: 'EMP-102',
-    employeeName: 'Navin Kumar',
-    managerId: 'EMP-101',
-    managerName: 'Karthik Subramanian',
-    startTime: '09:30',
-    endTime: '10:30',
-    workStatus: 'In Progress',
-    approvalStatus: 'Pending TL Approval',
-    createdAt: '09:35 AM'
-  }
-];
+const DEFAULT_EMERGENCY_TASKS = Array.isArray(importedTaskDataset?.emergencyTasks)
+  ? importedTaskDataset.emergencyTasks
+  : [];
 
 const DEFAULT_SERIALS = {
   clientPrefix: 'CLT',
-  clientNext: 107,
+  clientNext: 101,
   employeePrefix: 'EMP',
-  employeeNext: 111,
+  employeeNext: 101,
   projectPrefix: 'PRJ',
-  projectNext: 111,
+  projectNext: 101,
   taskPrefix: 'TSK',
-  taskNext: 122,
+  taskNext: 101,
   emergencyPrefix: 'EMG',
-  emergencyNext: 105
+  emergencyNext: 1889
 };
 
-const DEFAULT_NOTIFICATIONS = [
-  {
-    id: 'NTF-101',
-    type: 'emergency_approval',
-    refId: 'EMG-101',
-    targetRole: 'Team Leader',
-    targetEmployeeId: 'EMP-101',
-    title: 'Emergency Task Approval (EMG-101)',
-    message: 'Navin Kumar started client emergency work "Urgent Dispatch Challan Print Fix at Client Gate".',
-    time: '11:33 AM',
-    read: false,
-    resolved: false
-  },
-  {
-    id: 'NTF-102',
-    type: 'task_solution',
-    refId: 'TSK-101',
-    targetRole: 'Team Leader',
-    targetEmployeeId: 'EMP-101',
-    title: 'Solution Provided (TSK-101)',
-    message: 'Navin Kumar provided solution for "GST Invoice PDF & E-Way Bill API Integration" (Expected: 2:00 • Work Done: 3:00).',
-    time: '01:30 PM',
-    read: false,
-    resolved: false
-  },
-  {
-    id: 'NTF-103',
-    type: 'task_assigned',
-    refId: 'TSK-103',
-    targetRole: 'Employee',
-    targetEmployeeId: 'EMP-106',
-    title: 'New Task Assigned (TSK-103)',
-    message: 'Arun Prakash assigned "Supplier PO Acknowledgment Webhook" (Expected Time: 1:00).',
-    time: '02:00 PM',
-    read: false,
-    resolved: false
-  },
-  {
-    id: 'NTF-104',
-    type: 'task_assigned',
-    refId: 'TSK-110',
-    targetRole: 'Employee',
-    targetEmployeeId: 'EMP-102',
-    title: 'New Task Assigned (TSK-110)',
-    message: 'Karthik Subramanian assigned "Job-Work Challan Issue & Scrap Variance Flow" (Expected Time: 2:00).',
-    time: '09:15 AM',
-    read: false,
-    resolved: false
-  },
-  {
-    id: 'NTF-105',
-    type: 'task_solution',
-    refId: 'TSK-112',
-    targetRole: 'Team Leader',
-    targetEmployeeId: 'EMP-104',
-    title: 'Solution Provided (TSK-112)',
-    message: 'Aravindhan R provided solution for "Export Packing List & Dispatch Approval Flow" (Expected: 1:30 • Work Done: 1:30).',
-    time: '10:15 AM',
-    read: false,
-    resolved: false
-  }
-];
+const DEFAULT_NOTIFICATIONS = [];
 
-const DEFAULT_ACTIVITY_LOGS = [
-  {
-    id: 'ACT-101',
-    module: 'Tasks',
-    action: 'Solution Provided',
-    refId: 'TSK-101',
-    actorName: 'Navin Kumar',
-    actorRole: 'Employee',
-    details: 'Submitted solution for "GST Invoice PDF & E-Way Bill API Integration" (Expected: 2:00 • Work Done: 3:00).',
-    timestamp: 'Today, 01:30 PM'
-  },
-  {
-    id: 'ACT-102',
-    module: 'Emergency Tasks',
-    action: 'Logged Emergency',
-    refId: 'EMG-101',
-    actorName: 'Navin Kumar',
-    actorRole: 'Employee',
-    details: 'Started client-site emergency work "Urgent Dispatch Challan Print Fix at Client Gate" at Apex Plant - Guindy, Chennai.',
-    timestamp: 'Today, 11:33 AM'
-  },
-  {
-    id: 'ACT-103',
-    module: 'Tasks',
-    action: 'Task Closed',
-    refId: 'TSK-102',
-    actorName: 'Karthik Subramanian',
-    actorRole: 'Team Leader',
-    details: 'Verified and closed "Warehouse Stock Ledger Reconciliation" completed by Deepak Raj.',
-    timestamp: 'Today, 11:10 AM'
-  },
-  {
-    id: 'ACT-104',
-    module: 'Projects',
-    action: 'Status Completed',
-    refId: 'PRJ-105',
-    actorName: 'Rajeshwari Menon',
-    actorRole: 'Manager',
-    details: 'Marked project "Heat-Treatment Furnace Batch & Costing" as Completed.',
-    timestamp: 'Today, 10:20 AM'
-  },
-  {
-    id: 'ACT-105',
-    module: 'Emergency Tasks',
-    action: 'TL Approved',
-    refId: 'EMG-102',
-    actorName: 'Suresh Babu',
-    actorRole: 'Team Leader',
-    details: 'Approved emergency log "Emergency QC Audit Export Fix Before Export Shipment" for Keerthana S.',
-    timestamp: 'Today, 09:25 AM'
-  },
-  {
-    id: 'ACT-106',
-    module: 'Tasks',
-    action: 'Task Assigned',
-    refId: 'TSK-110',
-    actorName: 'Karthik Subramanian',
-    actorRole: 'Team Leader',
-    details: 'Assigned "Job-Work Challan Issue & Scrap Variance Flow" to Navin Kumar (Expected: 2:00).',
-    timestamp: 'Today, 09:15 AM'
-  }
-];
+const DEFAULT_ACTIVITY_LOGS = [];
 
 // ============================================================================
 // 2. HELPERS & LOGO PROCESSOR
@@ -1678,7 +677,7 @@ function loadPersistentState(key, fallback) {
     if (raw !== null && raw !== undefined && raw !== '') {
       const parsed = JSON.parse(raw);
       if (Array.isArray(fallback)) {
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) return parsed;
       } else if (parsed && typeof parsed === 'object') {
         return { ...fallback, ...parsed };
       }
@@ -1691,7 +690,6 @@ function loadPersistentState(key, fallback) {
 
 function savePersistentState(key, value) {
   try {
-    if (Array.isArray(value) && value.length === 0) return;
     window.localStorage.setItem(key, JSON.stringify(value));
   } catch (err) {
     console.warn('Storage save error for', key, err);
@@ -1941,6 +939,7 @@ function StatusBadge({ status }) {
   const styles = {
     Active: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     Inactive: 'bg-slate-100 text-slate-600 border-slate-200',
+    Unassigned: 'bg-amber-50 text-amber-700 border-amber-200',
     Assigned: 'bg-slate-100 text-slate-700 border-slate-200',
     Open: 'bg-sky-50 text-sky-700 border-sky-200',
     Processing: 'bg-indigo-50 text-indigo-700 border-indigo-200',
@@ -2357,7 +1356,9 @@ function LoginScreen({ company, users, employees = [], onLogin, onResetPassword 
         (u) =>
           safeText(u.username).trim().toLowerCase() === clean ||
           safeText(u.id).trim().toLowerCase() === clean ||
-          safeText(u.fullName).trim().toLowerCase() === clean
+          safeText(u.fullName).trim().toLowerCase() === clean ||
+          safeText(u.email).trim().toLowerCase() === clean ||
+          (clean === 'admin' && safeText(u.id).trim().toUpperCase() === 'USER001')
       ) || null
     );
   };
@@ -2593,7 +1594,9 @@ function LoginScreen({ company, users, employees = [], onLogin, onResetPassword 
       (u) =>
         (safeText(u.username).trim().toLowerCase() === cleanInput ||
           safeText(u.id).trim().toLowerCase() === cleanInput ||
-          safeText(u.fullName).trim().toLowerCase() === cleanInput) &&
+          safeText(u.fullName).trim().toLowerCase() === cleanInput ||
+          safeText(u.email).trim().toLowerCase() === cleanInput ||
+          (cleanInput === 'admin' && safeText(u.id).trim().toUpperCase() === 'USER001')) &&
         verifyUserPassword(u, password) &&
         u.status !== 'Inactive'
     );
@@ -5836,7 +4839,9 @@ function TaskManagementView({
   users = [],
   nextTaskCode,
   onCreateTask,
+  onBulkCreateTasks,
   onUpdateTask,
+  onBatchAssignTasks,
   onDeleteTask,
   onTaskStatusChange,
   onApproveTask,
@@ -5855,9 +4860,22 @@ function TaskManagementView({
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [projectFilter, setProjectFilter] = useState('ALL');
+  const [employeeFilter, setEmployeeFilter] = useState('ALL');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
   const [modalOpen, setModalOpen] = useState(false);
+  const [bulkModalOpen, setBulkModalOpen] = useState(false);
+  const [unassignedModalOpen, setUnassignedModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState(null);
   const [reschedulingTask, setReschedulingTask] = useState(null);
+
+  const unassignedTasksCount = useMemo(
+    () =>
+      safeTasks.filter(
+        (t) => !t.assigneeId || safeText(t.assigneeName) === 'Unassigned' || t.status === 'Unassigned'
+      ).length,
+    [safeTasks]
+  );
 
   const isTaskOpened = (task) =>
     Boolean(safeText(task?.openedAt).trim()) ||
@@ -5879,6 +4897,11 @@ function TaskManagementView({
       }
       if (statusFilter !== 'ALL' && t.status !== statusFilter) return false;
       if (projectFilter !== 'ALL' && t.projectId !== projectFilter) return false;
+      if (employeeFilter === 'UNASSIGNED') {
+        if (t.assigneeId) return false;
+      } else if (employeeFilter !== 'ALL') {
+        if (t.assigneeId !== employeeFilter && safeText(t.assigneeName) !== employeeFilter) return false;
+      }
       const q = search.trim().toLowerCase();
       if (
         q &&
@@ -5892,32 +4915,45 @@ function TaskManagementView({
       }
       return true;
     });
-  }, [safeTasks, isAdminOrTL, currentUser, statusFilter, projectFilter, search]);
+  }, [safeTasks, isAdminOrTL, currentUser, statusFilter, projectFilter, employeeFilter, search]);
+
+  const totalPages = Math.max(1, Math.ceil(visibleTasks.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const paginatedTasks = useMemo(
+    () => visibleTasks.slice((safePage - 1) * pageSize, safePage * pageSize),
+    [visibleTasks, safePage, pageSize]
+  );
 
   return (
     <div className="space-y-4">
-      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs space-y-3">
         <div>
           <h2 className="text-base sm:text-[17px] font-extrabold text-slate-900">Task Management</h2>
           <p className="text-[11.5px] text-slate-500">
             Workflow: Team Leader assigns → Employee sets Open → Processing → Solution Provided → Team Leader verifies &amp; Closes.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-          <div className="relative flex-1 sm:flex-initial min-w-[180px]">
-            <Icon name="search" className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+        <div className="flex flex-wrap lg:flex-nowrap items-center gap-1.5 w-full">
+          <div className="relative flex-1 min-w-[130px]">
+            <Icon name="search" className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
               placeholder="Search task ID, title, employee..."
-              className="pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs w-full sm:w-52"
+              className="pl-7 pr-2.5 py-1.5 rounded-xl border border-slate-200 text-[11px] w-full"
             />
           </div>
           <select
             value={projectFilter}
-            onChange={(e) => setProjectFilter(e.target.value)}
-            className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white"
+            onChange={(e) => {
+              setProjectFilter(e.target.value);
+              setPage(1);
+            }}
+            className="px-2 py-1.5 rounded-xl border border-slate-200 text-[11px] font-semibold bg-white max-w-[115px] shrink-0"
           >
             <option value="ALL">All Projects</option>
             {safeProjects.map((p) => (
@@ -5926,12 +4962,35 @@ function TaskManagementView({
               </option>
             ))}
           </select>
+          {isAdminOrTL && (
+            <select
+              aria-label="Filter by employee"
+              value={employeeFilter}
+              onChange={(e) => {
+                setEmployeeFilter(e.target.value);
+                setPage(1);
+              }}
+              className="px-2 py-1.5 rounded-xl border border-slate-200 text-[11px] font-semibold bg-white max-w-[120px] shrink-0"
+            >
+              <option value="ALL">All Employees</option>
+              <option value="UNASSIGNED">Unassigned Only</option>
+              {safeEmployees.map((emp) => (
+                <option key={emp.id} value={emp.id}>
+                  {safeText(emp.name)}
+                </option>
+              ))}
+            </select>
+          )}
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white"
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
+            className="px-2 py-1.5 rounded-xl border border-slate-200 text-[11px] font-semibold bg-white max-w-[105px] shrink-0"
           >
             <option value="ALL">All Statuses</option>
+            <option value="Unassigned">Unassigned</option>
             <option value="Assigned">Assigned</option>
             <option value="Open">Open</option>
             <option value="Processing">Processing</option>
@@ -5939,17 +4998,40 @@ function TaskManagementView({
             <option value="Close">Close</option>
           </select>
           {isAdminOrTL && (
-            <button
-              type="button"
-              onClick={() => {
-                setEditingTask(null);
-                setModalOpen(true);
-              }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl tf-brand-btn text-white text-xs font-bold cursor-pointer"
-            >
-              <Icon name="plus" className="w-3.5 h-3.5" />
-              Assign Task ({safeText(nextTaskCode)})
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => setUnassignedModalOpen(true)}
+                title="View all tasks without Employee Names and assign employees manually"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <span>Upload Tasks Assign</span>
+                {unassignedTasksCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-amber-600 text-white text-[10px] leading-none font-extrabold">
+                    {unassignedTasksCount}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setBulkModalOpen(true)}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Icon name="upload" className="w-3.5 h-3.5" />
+                Bulk Upload
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingTask(null);
+                  setModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl tf-brand-btn text-white text-[11px] font-bold cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Icon name="plus" className="w-3.5 h-3.5" />
+                Assign Task ({safeText(nextTaskCode)})
+              </button>
+            </>
           )}
         </div>
       </div>
@@ -5970,7 +5052,14 @@ function TaskManagementView({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {visibleTasks.map((t) => {
+            {paginatedTasks.length === 0 ? (
+              <tr>
+                <td colSpan={9} className="px-4 py-10 text-center text-slate-400 text-xs">
+                  No tasks match the selected filters.
+                </td>
+              </tr>
+            ) : (
+              paginatedTasks.map((t) => {
               const proj = safeProjects.find((p) => p.id === t.projectId);
               const isAssignee =
                 t.assigneeId === currentUser?.employeeId ||
@@ -6024,10 +5113,42 @@ function TaskManagementView({
                     </div>
                   </td>
                   <td className="px-2.5 py-2.5 text-slate-600 max-w-[130px] leading-snug">
-                    {proj ? `${safeText(proj.code)} • ${safeText(proj.name)}` : safeText(t.projectId)}
+                    {proj ? `${safeText(proj.code)} • ${safeText(proj.name)}` : safeText(t.projectId, '—')}
                   </td>
                   <td className="px-2.5 py-2.5 font-semibold text-slate-700 leading-snug">{creatorLabel}</td>
-                  <td className="px-2.5 py-2.5 font-semibold text-slate-800 leading-snug">{safeText(t.assigneeName)}</td>
+                  <td className="px-2.5 py-2.5 font-semibold text-slate-800 leading-snug">
+                    {!t.assigneeId || safeText(t.assigneeName) === 'Unassigned' ? (
+                      isAdminOrTL && !isTaskOpened(t) ? (
+                        <select
+                          aria-label={`Assign employee for ${safeText(t.code)}`}
+                          value=""
+                          onChange={(e) => {
+                            const emp = safeEmployees.find((item) => item.id === e.target.value);
+                            if (!emp) return;
+                            onUpdateTask?.(t.id, {
+                              assigneeId: emp.id,
+                              assigneeName: safeText(emp.name),
+                              status: t.status === 'Unassigned' ? 'Assigned' : t.status
+                            });
+                          }}
+                          className="px-2 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 text-[10.5px] font-bold cursor-pointer max-w-[140px]"
+                        >
+                          <option value="">Unassigned (Select...)</option>
+                          {safeEmployees.map((emp) => (
+                            <option key={emp.id} value={emp.id}>
+                              {safeText(emp.name)}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[10.5px] font-bold">
+                          Unassigned
+                        </span>
+                      )
+                    ) : (
+                      safeText(t.assigneeName)
+                    )}
+                  </td>
                   <td className="px-2.5 py-2.5 font-semibold text-slate-700 whitespace-nowrap">
                     {formatDurationLabel(t.expectedTime)}
                   </td>
@@ -6123,9 +5244,52 @@ function TaskManagementView({
                   </td>
                 </tr>
               );
-            })}
+            })
+            )}
           </tbody>
         </table>
+        {visibleTasks.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 border-t border-slate-100 bg-slate-50/70 text-[11px] text-slate-600">
+            <div className="font-semibold">
+              Showing {(safePage - 1) * pageSize + 1}–{Math.min(safePage * pageSize, visibleTasks.length)} of{' '}
+              {visibleTasks.length.toLocaleString()} tasks
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Rows per page"
+                value={pageSize}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setPage(1);
+                }}
+                className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold"
+              >
+                <option value={25}>25 / page</option>
+                <option value={50}>50 / page</option>
+                <option value={100}>100 / page</option>
+              </select>
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white font-bold disabled:opacity-40 cursor-pointer"
+              >
+                Prev
+              </button>
+              <span className="font-bold text-slate-800">
+                Page {safePage} of {totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white font-bold disabled:opacity-40 cursor-pointer"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {modalOpen && (
@@ -6140,6 +5304,37 @@ function TaskManagementView({
             else onCreateTask?.(data);
             setModalOpen(false);
           }}
+        />
+      )}
+
+      {bulkModalOpen && (
+        <BulkTaskUploadModal
+          projects={safeProjects}
+          employees={safeEmployees}
+          onClose={() => setBulkModalOpen(false)}
+          onImport={(rows) => {
+            onBulkCreateTasks?.(rows);
+            setBulkModalOpen(false);
+          }}
+        />
+      )}
+
+      {unassignedModalOpen && (
+        <UnassignedTasksAssignModal
+          tasks={safeTasks}
+          projects={safeProjects}
+          employees={safeEmployees}
+          users={safeUsers}
+          onClose={() => setUnassignedModalOpen(false)}
+          onAssignTask={(taskId, emp) =>
+            onUpdateTask?.(taskId, {
+              assigneeId: emp.id,
+              assigneeName: safeText(emp.name),
+              status: 'Assigned'
+            })
+          }
+          onBatchAssignTasks={(assignments) => onBatchAssignTasks?.(assignments)}
+          onUploadUnassignedTasks={(rows) => onBulkCreateTasks?.(rows)}
         />
       )}
 
@@ -6175,7 +5370,7 @@ function TaskFormModal({ task, nextCode, projects = [], employees = [], onClose,
   const [title, setTitle] = useState(safeText(task?.title));
   const [projectId, setProjectId] = useState(safeText(task?.projectId || safeProjects[0]?.id));
   const [assigneeId, setAssigneeId] = useState(
-    safeText(task?.assigneeId || safeEmployees[1]?.id || safeEmployees[0]?.id)
+    task ? safeText(task.assigneeId) : safeText(safeEmployees[1]?.id || safeEmployees[0]?.id)
   );
   const [priority, setPriority] = useState(safeText(task?.priority, 'Medium'));
   const [expHours, setExpHours] = useState(String(parseInt(initialParts[0], 10) || 0));
@@ -6191,12 +5386,20 @@ function TaskFormModal({ task, nextCode, projects = [], employees = [], onClose,
     const formattedExpected = `${parseInt(expHours, 10) || 0}:${String(
       parseInt(expMinutes, 10) || 0
     ).padStart(2, '0')}`;
+    const nextStatus = emp?.id
+      ? task?.status && task.status !== 'Unassigned'
+        ? task.status
+        : 'Assigned'
+      : task?.status && !['Assigned', 'Unassigned'].includes(task.status)
+      ? task.status
+      : 'Unassigned';
 
     onSave?.({
       title: title.trim(),
       projectId,
       assigneeId: emp?.id || '',
       assigneeName: safeText(emp?.name, 'Unassigned'),
+      status: nextStatus,
       priority,
       expectedTime: formattedExpected,
       description: description.trim()
@@ -6255,6 +5458,7 @@ function TaskFormModal({ task, nextCode, projects = [], employees = [], onClose,
                 onChange={(e) => setAssigneeId(e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs bg-white"
               >
+                <option value="">Unassigned (Assign later)</option>
                 {safeEmployees.map((emp) => (
                   <option key={emp.id} value={emp.id}>
                     {safeText(emp.name)}
@@ -6328,7 +5532,7 @@ function TaskFormModal({ task, nextCode, projects = [], employees = [], onClose,
               Cancel
             </button>
             <button type="submit" className="px-5 py-2 rounded-xl tf-brand-btn text-white text-xs font-bold">
-              {task ? 'Update Task' : 'Assign Task'}
+              {task ? 'Update Task' : assigneeId ? 'Assign Task' : 'Save Unassigned Task'}
             </button>
           </div>
         </form>
@@ -6337,9 +5541,824 @@ function TaskFormModal({ task, nextCode, projects = [], employees = [], onClose,
   );
 }
 
+function BulkTaskUploadModal({ unassignedOnly = false, projects = [], employees = [], onClose, onImport }) {
+  const safeProjects = Array.isArray(projects) ? projects : [];
+  const safeEmployees = Array.isArray(employees) ? employees : [];
+  const fileInputRef = useRef(null);
+  const [dragOver, setDragOver] = useState(false);
+  const [fileName, setFileName] = useState('');
+  const [parsing, setParsing] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [rows, setRows] = useState([]);
+
+  const handleFileSelected = async (file) => {
+    if (!file) return;
+    setErrorMsg('');
+    setParsing(true);
+    setFileName(file.name);
+    try {
+      const parsed = await parseTaskUploadFile(file, safeProjects, safeEmployees, { unassignedOnly });
+      setRows(parsed);
+    } catch (err) {
+      setRows([]);
+      setErrorMsg(err?.message || 'Unable to parse the selected Excel file.');
+    } finally {
+      setParsing(false);
+    }
+  };
+
+  const updatePreviewRow = (idx, patch) => {
+    setRows((prev) =>
+      prev.map((item, i) => {
+        if (i !== idx) return item;
+        const next = { ...item, ...patch };
+        const issues = [];
+        if (!safeText(next.title).trim()) issues.push('Missing Task Title');
+        if (!next.projectId) {
+          issues.push(next.rawProject ? `Unknown Project ("${next.rawProject}")` : 'Missing Project');
+        }
+        return { ...next, issues };
+      })
+    );
+  };
+
+  const removePreviewRow = (idx) => {
+    setRows((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const validRows = rows.filter((r) => r.issues.length === 0);
+  const assignedCount = validRows.filter((r) => Boolean(r.assigneeId)).length;
+  const unassignedCount = validRows.filter((r) => !r.assigneeId).length;
+  const invalidCount = rows.length - validRows.length;
+
+  return (
+    <div
+      onClick={onClose}
+      className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-white rounded-2xl max-w-5xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden"
+      >
+        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100 shrink-0">
+          <div>
+            <h3 className="text-base font-extrabold text-slate-900">
+              {unassignedOnly ? 'Upload Tasks Assign' : 'Bulk Task Upload (Excel)'}
+            </h3>
+            <p className="text-[11.5px] text-slate-500 mt-0.5">
+              {unassignedOnly
+                ? 'Upload multiple tasks without Employee Names. All uploaded tasks remain Unassigned so you can manually assign employees whenever required.'
+                : 'Upload multiple tasks at once. Rows with an Employee Name auto-assign; empty Employee Name uploads Unassigned for manual assignment later.'}
+            </p>
+          </div>
+          <button type="button" onClick={onClose} className="p-1.5 text-slate-400 hover:bg-slate-100 rounded-lg cursor-pointer">
+            <Icon name="x" className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="p-5 overflow-y-auto space-y-4 flex-1">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-col justify-between gap-3">
+              <div>
+                <div className="text-[10.5px] font-extrabold uppercase tracking-wider text-indigo-600">
+                  Step 1 • Excel Template
+                </div>
+                <h4 className="text-xs font-extrabold text-slate-900 mt-1">
+                  {unassignedOnly ? 'Download Upload Tasks Assign Template (.xlsx)' : 'Download Bulk Upload Template (.xlsx)'}
+                </h4>
+                <p className="text-[11px] text-slate-600 mt-1 leading-relaxed">
+                  {unassignedOnly ? (
+                    <>
+                      Includes <span className="font-semibold">Tasks Upload</span> (no Employee Name column) and a{' '}
+                      <span className="font-semibold">Reference Data</span> sheet with active Projects. Assign employees manually after uploading.
+                    </>
+                  ) : (
+                    <>
+                      Includes <span className="font-semibold">Tasks Upload</span> and a{' '}
+                      <span className="font-semibold">Reference Data</span> sheet with your active Projects and Employees. Leave{' '}
+                      <span className="font-semibold">Employee Name</span> blank to upload unassigned.
+                    </>
+                  )}
+                </p>
+              </div>
+              <div>
+                <button
+                  type="button"
+                  onClick={() => downloadTaskBulkTemplate(safeProjects, safeEmployees, { unassignedOnly })}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+                >
+                  <Icon name="download" className="w-3.5 h-3.5" />
+                  Download Excel Template (.xlsx)
+                </button>
+              </div>
+            </div>
+
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragOver(true);
+              }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragOver(false);
+                const droppedFile = e.dataTransfer?.files?.[0];
+                if (droppedFile) handleFileSelected(droppedFile);
+              }}
+              onClick={() => fileInputRef.current?.click()}
+              className={`p-4 rounded-2xl border-2 border-dashed cursor-pointer transition flex flex-col justify-center items-center text-center gap-1.5 ${
+                dragOver
+                  ? 'border-indigo-500 bg-indigo-50/80'
+                  : 'border-slate-300 bg-slate-50/60 hover:border-indigo-400 hover:bg-indigo-50/30'
+              }`}
+            >
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".xlsx,.xls,.csv"
+                className="hidden"
+                onChange={(e) => {
+                  const picked = e.target.files?.[0];
+                  if (picked) handleFileSelected(picked);
+                  e.target.value = '';
+                }}
+              />
+              <div className="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center">
+                <Icon name="upload" className="w-4 h-4" />
+              </div>
+              <div className="text-xs font-extrabold text-slate-900">
+                {parsing ? 'Reading workbook...' : fileName ? `Selected: ${fileName}` : 'Step 2 • Click or Drop Excel File Here'}
+              </div>
+              <div className="text-[11px] text-slate-500">Supports .xlsx, .xls (XML), and .csv files</div>
+            </div>
+          </div>
+
+          {errorMsg && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">
+              {errorMsg}
+            </div>
+          )}
+
+          {rows.length > 0 && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+                  <span className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">
+                    Total Rows: {rows.length}
+                  </span>
+                  <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    Auto-Assigned: {assignedCount}
+                  </span>
+                  <span className="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200">
+                    Unassigned: {unassignedCount}
+                  </span>
+                  {invalidCount > 0 && (
+                    <span className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200">
+                      Needs Fix: {invalidCount}
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRows([]);
+                    setFileName('');
+                    setErrorMsg('');
+                  }}
+                  className="text-[11px] font-bold text-slate-500 hover:text-rose-600 cursor-pointer"
+                >
+                  Clear File
+                </button>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 overflow-x-auto">
+                <table className="w-full text-left text-[11px]">
+                  <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-200 text-[10px]">
+                    <tr>
+                      <th className="px-2.5 py-2">#</th>
+                      <th className="px-2.5 py-2">Task Title *</th>
+                      <th className="px-2.5 py-2">Project *</th>
+                      <th className="px-2.5 py-2">Employee Assignment</th>
+                      <th className="px-2.5 py-2">Priority</th>
+                      <th className="px-2.5 py-2">Expected</th>
+                      <th className="px-2.5 py-2">Status</th>
+                      <th className="px-2.5 py-2 text-right">Remove</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {rows.map((row, idx) => {
+                      const hasError = row.issues.length > 0;
+                      return (
+                        <tr key={`${row.rowNumber}-${idx}`} className={hasError ? 'bg-rose-50/40' : 'hover:bg-slate-50/70'}>
+                          <td className="px-2.5 py-2 font-mono text-slate-500">{row.rowNumber}</td>
+                          <td className="px-2.5 py-2 min-w-[180px]">
+                            <input
+                              type="text"
+                              value={row.title}
+                              onChange={(e) => updatePreviewRow(idx, { title: e.target.value })}
+                              placeholder="Required title"
+                              className="w-full px-2 py-1 rounded-lg border border-slate-200 text-[11px] font-semibold bg-white"
+                            />
+                            {row.description && (
+                              <div className="text-[10px] text-slate-500 truncate max-w-[220px] mt-0.5" title={row.description}>
+                                {row.description}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-2.5 py-2 min-w-[165px]">
+                            <select
+                              value={row.projectId}
+                              onChange={(e) => updatePreviewRow(idx, { projectId: e.target.value })}
+                              className={`w-full px-2 py-1 rounded-lg border text-[11px] font-semibold bg-white ${
+                                !row.projectId ? 'border-rose-300 text-rose-700' : 'border-slate-200 text-slate-800'
+                              }`}
+                            >
+                              <option value="">
+                                {row.rawProject ? `Select Project (Excel: ${row.rawProject})` : 'Select Project...'}
+                              </option>
+                              {safeProjects.map((p) => (
+                                <option key={p.id} value={p.id}>
+                                  {safeText(p.code)} • {safeText(p.name)}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                          <td className="px-2.5 py-2 min-w-[170px]">
+                            <select
+                              value={row.assigneeId}
+                              onChange={(e) => {
+                                const emp = safeEmployees.find((item) => item.id === e.target.value);
+                                updatePreviewRow(idx, {
+                                  assigneeId: emp?.id || '',
+                                  assigneeName: emp?.name || 'Unassigned',
+                                  employeeUnmatched: false
+                                });
+                              }}
+                              className={`w-full px-2 py-1 rounded-lg border text-[11px] font-semibold bg-white ${
+                                row.employeeUnmatched
+                                  ? 'border-amber-300 text-amber-800'
+                                  : row.assigneeId
+                                  ? 'border-emerald-200 text-slate-800'
+                                  : 'border-amber-200 bg-amber-50 text-amber-800'
+                              }`}
+                            >
+                              <option value="">
+                                {row.employeeUnmatched
+                                  ? `Unassigned (Excel "${row.rawEmployee}" not found)`
+                                  : 'Unassigned (Assign later)'}
+                              </option>
+                              {safeEmployees.map((emp) => (
+                                <option key={emp.id} value={emp.id}>
+                                  {safeText(emp.name)}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                          <td className="px-2.5 py-2">
+                            <select
+                              value={row.priority}
+                              onChange={(e) => updatePreviewRow(idx, { priority: e.target.value })}
+                              className="px-2 py-1 rounded-lg border border-slate-200 text-[11px] font-semibold bg-white"
+                            >
+                              <option value="High">High</option>
+                              <option value="Medium">Medium</option>
+                              <option value="Low">Low</option>
+                            </select>
+                          </td>
+                          <td className="px-2.5 py-2 w-20">
+                            <input
+                              type="text"
+                              value={row.expectedTime}
+                              onChange={(e) => updatePreviewRow(idx, { expectedTime: e.target.value })}
+                              className="w-16 px-2 py-1 rounded-lg border border-slate-200 text-[11px] font-mono bg-white"
+                            />
+                          </td>
+                          <td className="px-2.5 py-2 whitespace-nowrap">
+                            {hasError ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">
+                                {row.issues[0]}
+                              </span>
+                            ) : row.assigneeId ? (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
+                                Ready • Assigned
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold">
+                                Ready • Unassigned
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-2.5 py-2 text-right">
+                            <button
+                              type="button"
+                              onClick={() => removePreviewRow(idx)}
+                              className="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                              title="Remove row"
+                            >
+                              <Icon name="trash" className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-t border-slate-100 bg-slate-50/70 shrink-0">
+          <div className="text-[11px] text-slate-500">
+            {rows.length > 0
+              ? `Ready to import ${validRows.length} valid task${validRows.length === 1 ? '' : 's'}${invalidCount > 0 ? ` (${invalidCount} row${invalidCount === 1 ? '' : 's'} with missing fields will be skipped)` : ''}.`
+              : 'Download the Excel template or upload an existing .xlsx / .csv sheet to preview tasks.'}
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={validRows.length === 0}
+              onClick={() => onImport?.(validRows)}
+              className="px-5 py-2 rounded-xl tf-brand-btn text-white text-xs font-bold disabled:opacity-40 cursor-pointer"
+            >
+              Upload {validRows.length > 0 ? `${validRows.length} ` : ''}Task{validRows.length === 1 ? '' : 's'}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function UnassignedTasksAssignModal({
+  tasks = [],
+  projects = [],
+  employees = [],
+  users = [],
+  onClose,
+  onAssignTask,
+  onBatchAssignTasks,
+  onUploadUnassignedTasks
+}) {
+  const safeTasks = Array.isArray(tasks) ? tasks : [];
+  const safeProjects = Array.isArray(projects) ? projects : [];
+  const safeEmployees = Array.isArray(employees) ? employees : [];
+  const safeUsers = Array.isArray(users) ? users : [];
+
+  const fileInputRef = useRef(null);
+  const [search, setSearch] = useState('');
+  const [projectFilter, setProjectFilter] = useState('ALL');
+  const [priorityFilter, setPriorityFilter] = useState('ALL');
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+  const [selectedEmpByTask, setSelectedEmpByTask] = useState({});
+  const [statusBanner, setStatusBanner] = useState('');
+  const [showUploadPanel, setShowUploadPanel] = useState(false);
+  const [uploadError, setUploadError] = useState('');
+  const [uploading, setUploading] = useState(false);
+
+  const unassignedTasks = useMemo(
+    () =>
+      safeTasks.filter(
+        (t) => !t.assigneeId || safeText(t.assigneeName) === 'Unassigned' || t.status === 'Unassigned'
+      ),
+    [safeTasks]
+  );
+
+  const filteredUnassigned = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return unassignedTasks.filter((t) => {
+      if (projectFilter === 'NONE') {
+        if (t.projectId) return false;
+      } else if (projectFilter !== 'ALL') {
+        if (t.projectId !== projectFilter) return false;
+      }
+      if (priorityFilter !== 'ALL' && t.priority !== priorityFilter) return false;
+      if (q) {
+        const proj = safeProjects.find((p) => p.id === t.projectId);
+        const hay = [
+          t.code,
+          t.title,
+          t.description,
+          t.createdByName,
+          t.createdBy,
+          proj?.code,
+          proj?.name
+        ]
+          .map((v) => safeText(v).toLowerCase())
+          .join(' ');
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [unassignedTasks, search, projectFilter, priorityFilter, safeProjects]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredUnassigned.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const paginatedRows = useMemo(
+    () => filteredUnassigned.slice((safePage - 1) * pageSize, safePage * pageSize),
+    [filteredUnassigned, safePage, pageSize]
+  );
+
+  const stagedAssignments = useMemo(() => {
+    const list = [];
+    unassignedTasks.forEach((t) => {
+      const chosenId = selectedEmpByTask[t.id];
+      if (!chosenId) return;
+      const emp = safeEmployees.find((e) => e.id === chosenId);
+      if (emp) list.push({ taskId: t.id, taskCode: t.code, employee: emp });
+    });
+    return list;
+  }, [unassignedTasks, selectedEmpByTask, safeEmployees]);
+
+  const handleSingleAssign = (task) => {
+    const empId = selectedEmpByTask[task.id];
+    const emp = safeEmployees.find((e) => e.id === empId);
+    if (!emp) return;
+    onAssignTask?.(task.id, emp);
+    setSelectedEmpByTask((prev) => {
+      const next = { ...prev };
+      delete next[task.id];
+      return next;
+    });
+    setStatusBanner(`Assigned ${safeText(task.code)} to ${safeText(emp.name)}.`);
+  };
+
+  const handleAssignAllSelected = () => {
+    if (stagedAssignments.length === 0) return;
+    onBatchAssignTasks?.(stagedAssignments);
+    setSelectedEmpByTask((prev) => {
+      const next = { ...prev };
+      stagedAssignments.forEach((a) => delete next[a.taskId]);
+      return next;
+    });
+    setStatusBanner(`Assigned ${stagedAssignments.length} task(s) to the selected employees.`);
+  };
+
+  const handleUnassignedExcelUpload = async (file) => {
+    if (!file) return;
+    setUploadError('');
+    setUploading(true);
+    try {
+      const parsed = await parseTaskUploadFile(file, safeProjects, safeEmployees, { unassignedOnly: true });
+      const valid = parsed.filter((r) => r.issues.length === 0);
+      if (valid.length === 0) {
+        setUploadError('No valid task rows found (check that Task Title and Project match your workspace).');
+        return;
+      }
+      onUploadUnassignedTasks?.(valid);
+      setStatusBanner(
+        `Uploaded ${valid.length} unassigned task(s) from "${file.name}". Assign employees manually below.`
+      );
+      setShowUploadPanel(false);
+      setPage(1);
+    } catch (err) {
+      setUploadError(err?.message || 'Unable to parse the selected Excel file.');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <div
+      onClick={onClose}
+      className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-white rounded-2xl max-w-6xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-slate-100 shrink-0">
+          <div>
+            <div className="flex items-center gap-2">
+              <h3 className="text-base font-extrabold text-slate-900">Upload Tasks Assign</h3>
+              <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-extrabold">
+                {unassignedTasks.length} Unassigned
+              </span>
+            </div>
+            <p className="text-[11.5px] text-slate-500 mt-0.5">
+              All uploaded tasks without employee names are listed below with complete details. Select and assign employees manually whenever required.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setShowUploadPanel((v) => !v);
+                setUploadError('');
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold cursor-pointer"
+            >
+              <Icon name="plus" className="w-3.5 h-3.5" />
+              {showUploadPanel ? 'Hide Excel Upload' : 'Upload Unassigned Excel'}
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 text-slate-400 hover:bg-slate-100 rounded-lg cursor-pointer"
+            >
+              <Icon name="x" className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {showUploadPanel && (
+          <div className="px-5 py-3.5 bg-slate-50 border-b border-slate-200/80 space-y-2.5 shrink-0">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-bold text-slate-800">
+                Upload Excel sheet without Employee Names (.xlsx / .csv) — tasks appear immediately in the list below
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => downloadTaskBulkTemplate(safeProjects, safeEmployees, { unassignedOnly: true })}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+                >
+                  <Icon name="download" className="w-3.5 h-3.5" />
+                  Download Template (.xlsx)
+                </button>
+                <button
+                  type="button"
+                  disabled={uploading}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl tf-brand-btn text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {uploading ? 'Uploading...' : 'Choose Excel File to Upload'}
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".xlsx,.xls,.csv"
+                  className="hidden"
+                  onChange={(e) => {
+                    const picked = e.target.files?.[0];
+                    if (picked) handleUnassignedExcelUpload(picked);
+                    e.target.value = '';
+                  }}
+                />
+              </div>
+            </div>
+            {uploadError && (
+              <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">
+                {uploadError}
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="px-5 py-3 border-b border-slate-100 bg-white flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
+            <div className="relative flex-1 min-w-[190px] max-w-xs">
+              <Icon name="search" className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="Search Task ID, title, project, creator..."
+                className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs"
+              />
+            </div>
+            <select
+              aria-label="Filter unassigned by project"
+              value={projectFilter}
+              onChange={(e) => {
+                setProjectFilter(e.target.value);
+                setPage(1);
+              }}
+              className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white"
+            >
+              <option value="ALL">All Projects</option>
+              <option value="NONE">No Project (—)</option>
+              {safeProjects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {safeText(p.code)} • {safeText(p.name)}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Filter unassigned by priority"
+              value={priorityFilter}
+              onChange={(e) => {
+                setPriorityFilter(e.target.value);
+                setPage(1);
+              }}
+              className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold bg-white"
+            >
+              <option value="ALL">All Priorities</option>
+              <option value="High">High</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </select>
+          </div>
+          <button
+            type="button"
+            disabled={stagedAssignments.length === 0}
+            onClick={handleAssignAllSelected}
+            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl tf-brand-btn text-white text-xs font-bold disabled:opacity-40 cursor-pointer"
+          >
+            <Icon name="check" className="w-3.5 h-3.5" />
+            Assign Selected ({stagedAssignments.length})
+          </button>
+        </div>
+
+        {statusBanner && (
+          <div className="mx-5 mt-3 px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-700 flex items-center justify-between gap-2 shrink-0">
+            <span>{statusBanner}</span>
+            <button
+              type="button"
+              onClick={() => setStatusBanner('')}
+              className="text-emerald-700 hover:text-emerald-900 cursor-pointer"
+            >
+              <Icon name="x" className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        <div className="p-5 overflow-y-auto flex-1">
+          <div className="rounded-xl border border-slate-200 overflow-x-auto">
+            <table className="w-full text-left text-[11px]">
+              <thead className="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-200 text-[10px]">
+                <tr>
+                  <th className="px-3 py-2.5 whitespace-nowrap">Task ID</th>
+                  <th className="px-3 py-2.5">Complete Task Details</th>
+                  <th className="px-3 py-2.5 whitespace-nowrap">Project</th>
+                  <th className="px-3 py-2.5 whitespace-nowrap">Expected</th>
+                  <th className="px-3 py-2.5 whitespace-nowrap">Status</th>
+                  <th className="px-3 py-2.5 whitespace-nowrap">Select &amp; Assign Employee</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {paginatedRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-12 text-center text-slate-400 text-xs">
+                      {unassignedTasks.length === 0
+                        ? 'All tasks have employees assigned.'
+                        : 'No unassigned tasks match the current search or filters.'}
+                    </td>
+                  </tr>
+                ) : (
+                  paginatedRows.map((t) => {
+                    const proj = safeProjects.find((p) => p.id === t.projectId);
+                    const creatorLabel =
+                      safeText(t.createdByName) ||
+                      safeText(
+                        safeUsers.find(
+                          (u) =>
+                            safeText(u.username).toLowerCase() === safeText(t.createdBy).toLowerCase() ||
+                            safeText(u.fullName).toLowerCase() === safeText(t.createdBy).toLowerCase()
+                        )?.fullName
+                      ) ||
+                      safeText(t.createdBy, '—');
+                    const chosenEmpId = selectedEmpByTask[t.id] || '';
+                    return (
+                      <tr key={t.id} className="hover:bg-slate-50/70 align-top">
+                        <td className="px-3 py-2.5 whitespace-nowrap">
+                          <div style={{ color: 'var(--tf-primary)' }} className="font-mono font-bold">
+                            {safeText(t.code)}
+                          </div>
+                          <div className="mt-1">
+                            <PriorityBadge priority={t.priority} />
+                          </div>
+                        </td>
+                        <td className="px-3 py-2.5 min-w-[260px] max-w-[440px]">
+                          <div className="font-bold text-slate-900 leading-snug whitespace-normal break-words">
+                            {safeText(t.title)}
+                          </div>
+                          {t.description && (
+                            <div className="text-[10.5px] text-slate-600 mt-1 whitespace-normal break-words">
+                              {safeText(t.description)}
+                            </div>
+                          )}
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] text-slate-500 font-medium mt-1">
+                            <span>Created By: {creatorLabel}</span>
+                            {t.createdDate && <span>Date: {safeText(t.createdDate)}</span>}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2.5 text-slate-700 leading-snug min-w-[140px]">
+                          {proj ? (
+                            <div>
+                              <div className="font-bold text-slate-800">{safeText(proj.code)}</div>
+                              <div className="text-[10.5px] text-slate-600">{safeText(proj.name)}</div>
+                              {proj.department && (
+                                <div className="text-[9.5px] text-slate-400 font-semibold">{safeText(proj.department)}</div>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2.5 font-semibold text-slate-700 whitespace-nowrap">
+                          {formatDurationLabel(t.expectedTime)}
+                        </td>
+                        <td className="px-3 py-2.5 whitespace-nowrap">
+                          <StatusBadge status={t.status || 'Unassigned'} />
+                        </td>
+                        <td className="px-3 py-2.5 whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            <select
+                              aria-label={`Select employee for ${safeText(t.code)}`}
+                              value={chosenEmpId}
+                              onChange={(e) =>
+                                setSelectedEmpByTask((prev) => ({
+                                  ...prev,
+                                  [t.id]: e.target.value
+                                }))
+                              }
+                              className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold text-slate-800 max-w-[175px]"
+                            >
+                              <option value="">Select Employee...</option>
+                              {safeEmployees.map((emp) => (
+                                <option key={emp.id} value={emp.id}>
+                                  {safeText(emp.name)}
+                                </option>
+                              ))}
+                            </select>
+                            <button
+                              type="button"
+                              disabled={!chosenEmpId}
+                              onClick={() => handleSingleAssign(t)}
+                              className="px-3 py-1.5 rounded-lg tf-brand-btn text-white text-[11px] font-bold disabled:opacity-40 cursor-pointer"
+                            >
+                              Assign
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 border-t border-slate-100 bg-slate-50/70 text-[11px] text-slate-600 shrink-0">
+          <div className="font-semibold">
+            Showing {filteredUnassigned.length === 0 ? 0 : (safePage - 1) * pageSize + 1}–
+            {Math.min(safePage * pageSize, filteredUnassigned.length)} of{' '}
+            {filteredUnassigned.length.toLocaleString()} unassigned task{filteredUnassigned.length === 1 ? '' : 's'}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Unassigned rows per page"
+              value={pageSize}
+              onChange={(e) => {
+                setPageSize(Number(e.target.value));
+                setPage(1);
+              }}
+              className="px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-semibold"
+            >
+              <option value={25}>25 / page</option>
+              <option value={50}>50 / page</option>
+              <option value={100}>100 / page</option>
+            </select>
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white font-bold disabled:opacity-40 cursor-pointer"
+            >
+              Prev
+            </button>
+            <span className="font-bold text-slate-800">
+              Page {safePage} of {totalPages}
+            </span>
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white font-bold disabled:opacity-40 cursor-pointer"
+            >
+              Next
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="ml-2 px-4 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 font-bold cursor-pointer"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function TaskDetailsDrawer({
   task,
   project,
+  employees = [],
   currentUser,
   onClose,
   onTaskStatusChange,
@@ -6347,6 +6366,7 @@ function TaskDetailsDrawer({
   onRescheduleTask,
   onUpdateTask
 }) {
+  const safeEmployees = Array.isArray(employees) ? employees : [];
   const [checkText, setCheckText] = useState('');
   const [commentText, setCommentText] = useState('');
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
@@ -6398,7 +6418,30 @@ function TaskDetailsDrawer({
           </div>
           <div>
             <div className="text-[10px] font-bold uppercase text-slate-400">Assignee</div>
-            <div className="font-bold text-slate-900 mt-0.5">{safeText(task.assigneeName)}</div>
+            {isAdminOrTL && !['Open', 'Processing', 'Solution Provided', 'Close'].includes(safeText(task.status)) ? (
+              <select
+                aria-label="Assign employee in drawer"
+                value={safeText(task.assigneeId)}
+                onChange={(e) => {
+                  const emp = safeEmployees.find((item) => item.id === e.target.value);
+                  onUpdateTask?.(task.id, {
+                    assigneeId: emp?.id || '',
+                    assigneeName: safeText(emp?.name, 'Unassigned'),
+                    status: emp?.id ? (task.status === 'Unassigned' ? 'Assigned' : task.status) : 'Unassigned'
+                  });
+                }}
+                className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-900"
+              >
+                <option value="">Unassigned (Assign later)</option>
+                {safeEmployees.map((emp) => (
+                  <option key={emp.id} value={emp.id}>
+                    {safeText(emp.name)}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <div className="font-bold text-slate-900 mt-0.5">{safeText(task.assigneeName, 'Unassigned')}</div>
+            )}
           </div>
           <div>
             <div className="text-[10px] font-bold uppercase text-slate-400">Expected Time</div>
@@ -7331,6 +7374,11 @@ function ReportsView({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [draftFilters, setDraftFilters] = useState(INITIAL_REPORT_FILTERS);
   const [filters, setFilters] = useState(INITIAL_REPORT_FILTERS);
+  const [tasksReportPage, setTasksReportPage] = useState(1);
+
+  useEffect(() => {
+    setTasksReportPage(1);
+  }, [filters, activeReport]);
   const [historyPopupTask, setHistoryPopupTask] = useState(null);
   const [empReschPopup, setEmpReschPopup] = useState(null);
   const [adminResetTarget, setAdminResetTarget] = useState(null);
@@ -7543,8 +7591,9 @@ function ReportsView({
     () =>
       safeEmployees.filter(
         (emp) =>
-          safeText(emp.designation).toLowerCase().includes('manager') ||
-          safeEmployees.some((sub) => sub.managerId === emp.id)
+          !safeText(emp.designation).toLowerCase().includes('team leader') &&
+          (safeText(emp.designation).toLowerCase().includes('manager') ||
+            safeEmployees.some((sub) => sub.managerId === emp.id))
       ),
     [safeEmployees]
   );
@@ -8116,10 +8165,12 @@ function ReportsView({
     return scopedManagers
       .filter((mgr) => filters.manager === 'ALL' || safeText(mgr.name) === filters.manager)
       .map((mgr) => {
+        const tlEmployeeIdSet = new Set(tlEmployeeList.map((t) => t.id));
         const tlsUnderMgr = safeEmployees.filter(
           (emp) =>
-            emp.managerId === mgr.id ||
-            safeText(emp.managerName).toLowerCase() === safeText(mgr.name).toLowerCase()
+            tlEmployeeIdSet.has(emp.id) &&
+            (emp.managerId === mgr.id ||
+              safeText(emp.managerName).toLowerCase() === safeText(mgr.name).toLowerCase())
         );
         const tlIds = new Set(tlsUnderMgr.map((t) => t.id));
         const tlNames = new Set(tlsUnderMgr.map((t) => safeText(t.name).toLowerCase()));
@@ -8192,7 +8243,7 @@ function ReportsView({
             !filters.fromDate &&
             !filters.toDate)
       );
-  }, [managerEmployeeList, safeEmployees, safeProjects, safeTasks, isManager, currentUser, filters]);
+  }, [managerEmployeeList, tlEmployeeList, safeEmployees, safeProjects, safeTasks, isManager, currentUser, filters]);
 
   const getActiveExportPayload = () => {
     if (activeReport === 'tasks') {
@@ -9752,7 +9803,9 @@ function ReportsView({
                     </td>
                   </tr>
                 ) : (
-                  filteredTasksReport.map((t) => {
+                  filteredTasksReport
+                    .slice((tasksReportPage - 1) * 50, tasksReportPage * 50)
+                    .map((t) => {
                     const proj = safeProjects.find((p) => p.id === t.projectId);
                     const expMins = durationToMinutes(t.expectedTime);
                     const doneMins = durationToMinutes(t.workDoneTime);
@@ -9764,7 +9817,7 @@ function ReportsView({
                         <td className="px-4 py-3 font-bold text-slate-900">
                           <div>{safeText(t.title)}</div>
                           <div className="text-[10.5px] font-semibold text-slate-500 mt-0.5">
-                            {proj ? `${safeText(proj.code)} • ${safeText(proj.name)}` : safeText(t.projectId)}
+                            {proj ? `${safeText(proj.code)} • ${safeText(proj.name)}` : safeText(t.projectId, '—')}
                             {resolveTaskDepartment(t) ? ` • ${resolveTaskDepartment(t)}` : ''}
                           </div>
                           {wasRescheduled && (
@@ -9814,6 +9867,39 @@ function ReportsView({
               </tbody>
             </table>
           </div>
+          {filteredTasksReport.length > 50 && (() => {
+            const rTotalPages = Math.max(1, Math.ceil(filteredTasksReport.length / 50));
+            const rSafePage = Math.min(tasksReportPage, rTotalPages);
+            return (
+              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-t border-slate-100 bg-slate-50/70 text-[11px] text-slate-600">
+                <div className="font-semibold">
+                  Showing {(rSafePage - 1) * 50 + 1}–{Math.min(rSafePage * 50, filteredTasksReport.length)} of{' '}
+                  {filteredTasksReport.length.toLocaleString()} tasks
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={rSafePage <= 1}
+                    onClick={() => setTasksReportPage((p) => Math.max(1, p - 1))}
+                    className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white font-bold disabled:opacity-40 cursor-pointer"
+                  >
+                    Prev
+                  </button>
+                  <span className="font-bold text-slate-800">
+                    Page {rSafePage} of {rTotalPages}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={rSafePage >= rTotalPages}
+                    onClick={() => setTasksReportPage((p) => Math.min(rTotalPages, p + 1))}
+                    className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white font-bold disabled:opacity-40 cursor-pointer"
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
         </div>
       )}
 
@@ -12475,63 +12561,107 @@ function ActivityLogView({ currentUser, activityLogs = [], onClearLogs }) {
 // 15. MAIN APPLICATION SHELL
 // ============================================================================
 export default function App() {
-  const [company, setCompany] = useState(() => {
-    const loaded = loadPersistentState(STORAGE_KEYS.COMPANY, DEFAULT_COMPANY);
-    const oldPlaceholderEmails = new Set(['ops@techconznexora.in', 'thangam262005@gmail.com']);
-    const cleanEmail = safeText(loaded?.email).trim();
-    const migratedCompany =
-      !cleanEmail || oldPlaceholderEmails.has(cleanEmail.toLowerCase())
-        ? { ...loaded, email: DEFAULT_COMPANY.email }
-        : loaded;
-    try {
-      if (!window.localStorage.getItem('tf_nexora_brand_v2')) {
-        window.localStorage.setItem('tf_nexora_brand_v2', '1');
-        if (migratedCompany?.logoDataUrl) {
-          return { ...migratedCompany, logoDataUrl: '' };
-        }
-      }
-    } catch {
-      // Ignore storage restrictions
-    }
-    return migratedCompany;
-  });
+  const [company, setCompany] = useState(() =>
+    loadPersistentState(STORAGE_KEYS.COMPANY, DEFAULT_COMPANY)
+  );
   const [departments, setDepartments] = useState(() =>
     loadPersistentState(STORAGE_KEYS.DEPARTMENTS, DEFAULT_DEPARTMENTS)
   );
   const [domains, setDomains] = useState(() => loadPersistentState(STORAGE_KEYS.DOMAINS, DEFAULT_DOMAINS));
   const [clients, setClients] = useState(() => loadPersistentState(STORAGE_KEYS.CLIENTS, DEFAULT_CLIENTS));
-  const [employees, setEmployees] = useState(() =>
-    loadPersistentState(STORAGE_KEYS.EMPLOYEES, DEFAULT_EMPLOYEES)
-  );
+  const [employees, setEmployees] = useState(() => {
+    const loaded = loadPersistentState(STORAGE_KEYS.EMPLOYEES, DEFAULT_EMPLOYEES);
+    const list = Array.isArray(loaded) ? loaded : DEFAULT_EMPLOYEES;
+    let nextList = list;
+    if (typeof window !== 'undefined' && !window.localStorage.getItem('tf_emp_role_sync_v7')) {
+      const designationByEmp = {
+        EMPC002: 'Manager',
+        EMPC004: 'Team Leader',
+        EMPC014: 'Team Leader'
+      };
+      nextList = nextList.map((emp) =>
+        designationByEmp[emp?.id] ? { ...emp, designation: designationByEmp[emp.id] } : emp
+      );
+      window.localStorage.setItem('tf_emp_role_sync_v7', '1');
+    }
+    if (typeof window !== 'undefined' && !window.localStorage.getItem('tf_emp_remove_manikandan_v8')) {
+      nextList = nextList.filter(
+        (emp) => emp?.id !== 'EMPC015' && safeText(emp?.name).trim().toLowerCase() !== 'manikandan'
+      );
+      window.localStorage.setItem('tf_emp_remove_manikandan_v8', '1');
+    }
+    return nextList;
+  });
   const [projects, setProjects] = useState(() => loadPersistentState(STORAGE_KEYS.PROJECTS, DEFAULT_PROJECTS));
-  const [tasks, setTasks] = useState(() =>
-    loadPersistentState(STORAGE_KEYS.TASKS, DEFAULT_TASKS).map((t) =>
+  const [tasks, setTasks] = useState(() => {
+    if (typeof window !== 'undefined' && !window.localStorage.getItem('tf_clear_tasks_v9')) {
+      window.localStorage.setItem('tf_clear_tasks_v9', '1');
+      window.localStorage.removeItem(STORAGE_KEYS.TASKS);
+      return [];
+    }
+    const loaded = loadPersistentState(STORAGE_KEYS.TASKS, DEFAULT_TASKS);
+    return (Array.isArray(loaded) ? loaded : []).map((t) =>
       t?.approvalStatus === 'Rejected' ? { ...t, approvalStatus: 'Rescheduled' } : t
-    )
-  );
-  const [emergencyTasks, setEmergencyTasks] = useState(() =>
-    loadPersistentState(STORAGE_KEYS.EMERGENCY_TASKS, DEFAULT_EMERGENCY_TASKS).map((e) =>
+    );
+  });
+  const [emergencyTasks, setEmergencyTasks] = useState(() => {
+    const loaded = loadPersistentState(STORAGE_KEYS.EMERGENCY_TASKS, DEFAULT_EMERGENCY_TASKS);
+    const normalized = (Array.isArray(loaded) ? loaded : []).map((e) =>
       e?.approvalStatus === 'Rejected' ? { ...e, approvalStatus: 'Rescheduled' } : e
-    )
-  );
+    );
+    if (typeof window !== 'undefined' && !window.localStorage.getItem('tf_imported_emg_v7')) {
+      window.localStorage.setItem('tf_imported_emg_v7', '1');
+      const existingIds = new Set(normalized.map((e) => e?.id));
+      return [...normalized, ...DEFAULT_EMERGENCY_TASKS.filter((e) => !existingIds.has(e.id))];
+    }
+    return normalized;
+  });
   const [users, setUsers] = useState(() => {
     const loaded = loadPersistentState(STORAGE_KEYS.USERS, DEFAULT_USERS);
-    return (Array.isArray(loaded) ? loaded : DEFAULT_USERS).map((u) => {
-      const migrated = migrateUserWithoutPlaintext(u);
-      return migrated?.id === 'USR-101' &&
-        (!safeText(migrated.email).trim() ||
-          safeText(migrated.email).trim().toLowerCase() === 'ops@techconznexora.in' ||
-          safeText(migrated.email).trim().toLowerCase() === 'thangam262005@gmail.com')
-        ? { ...migrated, email: 'yogeshparamasivam2005@gmail.com' }
-        : migrated;
-    });
+    const validList = Array.isArray(loaded) && loaded.length > 0 ? loaded : DEFAULT_USERS;
+    let migrated = validList.map((u) => migrateUserWithoutPlaintext(u));
+    if (typeof window !== 'undefined' && !window.localStorage.getItem('tf_user_role_sync_v7')) {
+      const roleByUserOrEmp = {
+        USER002: 'Manager',
+        EMPC002: 'Manager',
+        USER004: 'Team Leader',
+        EMPC004: 'Team Leader',
+        USER0014: 'Team Leader',
+        EMPC014: 'Team Leader'
+      };
+      migrated = migrated.map((u) => {
+        const targetRole = roleByUserOrEmp[u?.id] || roleByUserOrEmp[u?.employeeId];
+        return targetRole ? { ...u, role: targetRole, permissions: buildRolePermissions(targetRole) } : u;
+      });
+      window.localStorage.setItem('tf_user_role_sync_v7', '1');
+    }
+    if (typeof window !== 'undefined' && !window.localStorage.getItem('tf_user_remove_manikandan_v8')) {
+      migrated = migrated.filter(
+        (u) =>
+          u?.id !== 'USER015' &&
+          u?.employeeId !== 'EMPC015' &&
+          safeText(u?.fullName).trim().toLowerCase() !== 'manikandan'
+      );
+      window.localStorage.setItem('tf_user_remove_manikandan_v8', '1');
+    }
+    return migrated;
   });
 
   const safeUsersDirectory = useMemo(
     () => (Array.isArray(users) ? users : []).map((u) => stripUserAuthSecrets(u)),
     [users]
   );
-  const [serials, setSerials] = useState(() => loadPersistentState(STORAGE_KEYS.SERIALS, DEFAULT_SERIALS));
+  const [serials, setSerials] = useState(() => {
+    const loaded = loadPersistentState(STORAGE_KEYS.SERIALS, DEFAULT_SERIALS);
+    if (typeof window !== 'undefined' && !window.localStorage.getItem('tf_clear_task_serial_v9')) {
+      window.localStorage.setItem('tf_clear_task_serial_v9', '1');
+      return {
+        ...(loaded || DEFAULT_SERIALS),
+        taskNext: 101
+      };
+    }
+    return loaded;
+  });
   const [notifications, setNotifications] = useState(() =>
     loadPersistentState(STORAGE_KEYS.NOTIFICATIONS, DEFAULT_NOTIFICATIONS).map((n) => ({
       ...n,
@@ -13062,11 +13192,11 @@ export default function App() {
 
   const isAdminOrTL = currentUser.role === 'Admin' || currentUser.role === 'Manager' || currentUser.role === 'Team Leader';
 
-  const nextClientCode = `${serials?.clientPrefix || 'CLT'}-${serials?.clientNext || 107}`;
-  const nextEmployeeCode = `${serials?.employeePrefix || 'EMP'}-${serials?.employeeNext || 111}`;
-  const nextProjectCode = `${serials?.projectPrefix || 'PRJ'}-${serials?.projectNext || 111}`;
-  const nextTaskCode = `${serials?.taskPrefix || 'TSK'}-${serials?.taskNext || 122}`;
-  const nextEmergencyCode = `${serials?.emergencyPrefix || 'EMG'}-${serials?.emergencyNext || 105}`;
+  const nextClientCode = `${serials?.clientPrefix || 'CLT'}-${serials?.clientNext || 101}`;
+  const nextEmployeeCode = `${serials?.employeePrefix || 'EMP'}-${serials?.employeeNext || 101}`;
+  const nextProjectCode = `${serials?.projectPrefix || 'PRJ'}-${serials?.projectNext || 101}`;
+  const nextTaskCode = `${serials?.taskPrefix || 'TSK'}-${serials?.taskNext || 101}`;
+  const nextEmergencyCode = `${serials?.emergencyPrefix || 'EMG'}-${serials?.emergencyNext || 101}`;
 
   const handleTaskStatusChange = (taskId, nextStatus) => {
     const nowClock = formatClockNow();
@@ -13281,10 +13411,13 @@ export default function App() {
 
   const handleCreateTask = (data) => {
     const code = nextTaskCode;
+    const hasAssignee = Boolean(data?.assigneeId);
     const newTask = {
       id: code,
       code,
       ...data,
+      assigneeId: data?.assigneeId || '',
+      assigneeName: safeText(data?.assigneeName, 'Unassigned'),
       createdBy: safeText(currentUser?.username || currentUser?.fullName || currentUser?.id),
       createdByName: safeText(currentUser?.fullName || currentUser?.username),
       createdDate: new Date().toLocaleDateString('en-CA'),
@@ -13292,33 +13425,211 @@ export default function App() {
       openedTimestamp: null,
       solutionProvidedAt: '',
       workDoneTime: '',
-      status: 'Assigned',
+      status: hasAssignee ? 'Assigned' : 'Unassigned',
       checklist: [],
       attachments: [],
       comments: []
     };
     setTasks((prev) => [newTask, ...(Array.isArray(prev) ? prev : [])]);
-    setSerials((prev) => ({ ...(prev || DEFAULT_SERIALS), taskNext: ((prev && prev.taskNext) || 122) + 1 }));
-    setNotifications((prev) => [
-      {
-        id: `NTF-${Date.now()}`,
-        type: 'task_assigned',
-        refId: code,
-        targetRole: 'Employee',
-        targetEmployeeId: data.assigneeId,
-        title: `New Task Assigned (${code})`,
-        message: `${safeText(currentUser.fullName)} assigned "${safeText(data.title)}" (Expected Time: ${safeText(data.expectedTime)}).`,
-        time: formatClockNow(),
-        read: false,
-        resolved: false
-      },
-      ...(Array.isArray(prev) ? prev : [])
-    ]);
+    setSerials((prev) => ({ ...(prev || DEFAULT_SERIALS), taskNext: ((prev && prev.taskNext) || 101) + 1 }));
+    if (hasAssignee) {
+      setNotifications((prev) => [
+        {
+          id: `NTF-${Date.now()}`,
+          type: 'task_assigned',
+          refId: code,
+          targetRole: 'Employee',
+          targetEmployeeId: data.assigneeId,
+          title: `New Task Assigned (${code})`,
+          message: `${safeText(currentUser.fullName)} assigned "${safeText(data.title)}" (Expected Time: ${safeText(data.expectedTime)}).`,
+          time: formatClockNow(),
+          read: false,
+          resolved: false
+        },
+        ...(Array.isArray(prev) ? prev : [])
+      ]);
+    }
     recordActivity(
       'Tasks',
-      'Task Assigned',
+      hasAssignee ? 'Task Assigned' : 'Task Created Unassigned',
       code,
-      `Assigned "${safeText(data.title)}" to ${safeText(data.assigneeName)} (Expected: ${safeText(data.expectedTime)}).`
+      hasAssignee
+        ? `Assigned "${safeText(data.title)}" to ${safeText(data.assigneeName)} (Expected: ${safeText(data.expectedTime)}).`
+        : `Created unassigned task "${safeText(data.title)}" (Expected: ${safeText(data.expectedTime)}).`
+    );
+  };
+
+  const handleBulkCreateTasks = (bulkRows = []) => {
+    const validItems = (Array.isArray(bulkRows) ? bulkRows : []).filter(
+      (r) => safeText(r?.title).trim() && r?.projectId
+    );
+    if (validItems.length === 0) return;
+
+    const prefix = serials?.taskPrefix || 'TSK';
+    const startNum = (serials && serials.taskNext) || 101;
+    const today = new Date().toLocaleDateString('en-CA');
+    const createdBy = safeText(currentUser?.username || currentUser?.fullName || currentUser?.id);
+    const createdByName = safeText(currentUser?.fullName || currentUser?.username);
+    const nowMs = Date.now();
+    const nowClock = formatClockNow();
+
+    const newTasks = validItems.map((item, idx) => {
+      const code = `${prefix}-${startNum + idx}`;
+      const hasAssignee = Boolean(item.assigneeId);
+      return {
+        id: code,
+        code,
+        title: safeText(item.title).trim(),
+        projectId: item.projectId,
+        assigneeId: item.assigneeId || '',
+        assigneeName: hasAssignee ? safeText(item.assigneeName, 'Unassigned') : 'Unassigned',
+        priority: safeText(item.priority, 'Medium'),
+        expectedTime: safeText(item.expectedTime, '1:00'),
+        description: safeText(item.description).trim(),
+        createdBy,
+        createdByName,
+        createdDate: today,
+        openedAt: '',
+        openedTimestamp: null,
+        solutionProvidedAt: '',
+        workDoneTime: '',
+        status: hasAssignee ? 'Assigned' : 'Unassigned',
+        checklist: [],
+        attachments: [],
+        comments: []
+      };
+    });
+
+    setTasks((prev) => [...newTasks, ...(Array.isArray(prev) ? prev : [])]);
+    setSerials((prev) => ({
+      ...(prev || DEFAULT_SERIALS),
+      taskNext: ((prev && prev.taskNext) || 101) + newTasks.length
+    }));
+
+    const newNotifs = newTasks
+      .filter((t) => Boolean(t.assigneeId))
+      .map((t, idx) => ({
+        id: `NTF-${nowMs + idx}`,
+        type: 'task_assigned',
+        refId: t.code,
+        targetRole: 'Employee',
+        targetEmployeeId: t.assigneeId,
+        title: `New Task Assigned (${t.code})`,
+        message: `${safeText(currentUser.fullName)} assigned "${safeText(t.title)}" (Expected Time: ${safeText(t.expectedTime)}).`,
+        time: nowClock,
+        read: false,
+        resolved: false
+      }));
+
+    if (newNotifs.length > 0) {
+      setNotifications((prev) => [...newNotifs, ...(Array.isArray(prev) ? prev : [])]);
+    }
+
+    const assignedCount = newTasks.filter((t) => Boolean(t.assigneeId)).length;
+    const unassignedCount = newTasks.length - assignedCount;
+    recordActivity(
+      'Tasks',
+      'Bulk Upload Tasks',
+      `${prefix}-${startNum}..${prefix}-${startNum + newTasks.length - 1}`,
+      `Bulk uploaded ${newTasks.length} tasks from Excel (${assignedCount} assigned, ${unassignedCount} unassigned).`
+    );
+  };
+
+  const handleUpdateTask = (id, patch) => {
+    const existing = (Array.isArray(tasks) ? tasks : []).find((t) => t.id === id);
+    if (!existing) return;
+
+    const nextPatch = { ...patch };
+    const isAssigningNow =
+      Object.prototype.hasOwnProperty.call(nextPatch, 'assigneeId') &&
+      Boolean(nextPatch.assigneeId) &&
+      nextPatch.assigneeId !== existing.assigneeId;
+    const isUnassigningNow =
+      Object.prototype.hasOwnProperty.call(nextPatch, 'assigneeId') && !nextPatch.assigneeId;
+
+    if (isAssigningNow && existing.status === 'Unassigned' && !nextPatch.status) {
+      nextPatch.status = 'Assigned';
+    } else if (isUnassigningNow && existing.status === 'Assigned' && !nextPatch.status) {
+      nextPatch.status = 'Unassigned';
+    }
+
+    setTasks((prev) =>
+      (Array.isArray(prev) ? prev : []).map((t) => (t.id === id ? { ...t, ...nextPatch } : t))
+    );
+
+    if (isAssigningNow) {
+      setNotifications((prev) => [
+        {
+          id: `NTF-${Date.now()}`,
+          type: 'task_assigned',
+          refId: existing.code,
+          targetRole: 'Employee',
+          targetEmployeeId: nextPatch.assigneeId,
+          title: `New Task Assigned (${safeText(existing.code)})`,
+          message: `${safeText(currentUser?.fullName || 'Manager')} assigned "${safeText(nextPatch.title || existing.title)}" (Expected Time: ${safeText(nextPatch.expectedTime || existing.expectedTime)}).`,
+          time: formatClockNow(),
+          read: false,
+          resolved: false
+        },
+        ...(Array.isArray(prev) ? prev : [])
+      ]);
+      recordActivity(
+        'Tasks',
+        'Task Assigned',
+        existing.code,
+        `Assigned "${safeText(nextPatch.title || existing.title)}" to ${safeText(nextPatch.assigneeName)}.`
+      );
+    } else {
+      recordActivity('Tasks', 'Updated Task', existing.code || id, `Updated task ${existing.code || id}.`);
+    }
+  };
+
+  const handleBatchAssignTasks = (assignments = []) => {
+    const valid = (Array.isArray(assignments) ? assignments : []).filter(
+      (a) => a?.taskId && a?.employee?.id
+    );
+    if (valid.length === 0) return;
+
+    const mapById = new Map(valid.map((a) => [a.taskId, a.employee]));
+    const taskSnapshot = new Map((Array.isArray(tasks) ? tasks : []).map((t) => [t.id, t]));
+    const nowMs = Date.now();
+    const nowClock = formatClockNow();
+
+    setTasks((prev) =>
+      (Array.isArray(prev) ? prev : []).map((t) => {
+        const emp = mapById.get(t.id);
+        if (!emp) return t;
+        return {
+          ...t,
+          assigneeId: emp.id,
+          assigneeName: safeText(emp.name),
+          status: t.status === 'Unassigned' ? 'Assigned' : t.status
+        };
+      })
+    );
+
+    const notifs = valid.map((a, idx) => {
+      const target = taskSnapshot.get(a.taskId);
+      return {
+        id: `NTF-${nowMs + idx}`,
+        type: 'task_assigned',
+        refId: safeText(target?.code || a.taskId),
+        targetRole: 'Employee',
+        targetEmployeeId: a.employee.id,
+        title: `New Task Assigned (${safeText(target?.code || a.taskId)})`,
+        message: `${safeText(currentUser?.fullName || 'Manager')} assigned "${safeText(target?.title)}" (Expected Time: ${safeText(target?.expectedTime || '1:00')}).`,
+        time: nowClock,
+        read: false,
+        resolved: false
+      };
+    });
+
+    setNotifications((prev) => [...notifs, ...(Array.isArray(prev) ? prev : [])]);
+    recordActivity(
+      'Tasks',
+      'Batch Task Assignment',
+      `${valid.length} tasks`,
+      `Manually assigned ${valid.length} unassigned task(s) to employees.`
     );
   };
 
@@ -13672,7 +13983,9 @@ export default function App() {
                 <Icon name="menu" className="w-4 h-4" />
               </button>
               <div className="flex items-center gap-1.5 text-[11.5px] min-w-0 truncate">
-                <span className="hidden md:inline font-semibold text-slate-500 truncate">{safeText(company?.name)}</span>
+                <span className="hidden md:inline font-semibold text-slate-500 truncate">
+                  {safeText(company?.name, 'Nexora Task One')}
+                </span>
                 <span className="hidden md:inline text-slate-300">/</span>
                 <span style={{ color: 'var(--tf-primary, #4f46e5)' }} className="font-extrabold truncate">
                   {safeText(activeNavLabel)}
@@ -13921,7 +14234,7 @@ export default function App() {
                   setEmergencyTasks((prev) => [newEmg, ...(Array.isArray(prev) ? prev : [])]);
                   setSerials((prev) => ({
                     ...(prev || DEFAULT_SERIALS),
-                    emergencyNext: ((prev && prev.emergencyNext) || 105) + 1
+                    emergencyNext: ((prev && prev.emergencyNext) || 101) + 1
                   }));
                   setNotifications((prev) => [
                     {
@@ -13986,7 +14299,7 @@ export default function App() {
                   setEmployees((prev) => [...prev, { id: code, code, ...emp }]);
                   setSerials((prev) => ({
                     ...(prev || DEFAULT_SERIALS),
-                    employeeNext: ((prev && prev.employeeNext) || 111) + 1
+                    employeeNext: ((prev && prev.employeeNext) || 101) + 1
                   }));
                   recordActivity('Company Setup', 'Created Employee', code, `Added employee ${emp.name}.`);
                 }}
@@ -14017,7 +14330,7 @@ export default function App() {
                   setClients((prev) => [...prev, { id, ...data }]);
                   setSerials((prev) => ({
                     ...(prev || DEFAULT_SERIALS),
-                    clientNext: ((prev && prev.clientNext) || 107) + 1
+                    clientNext: ((prev && prev.clientNext) || 101) + 1
                   }));
                   recordActivity('Clients', 'Created Client', id, `Created client ${data.name}.`);
                 }}
@@ -14047,7 +14360,7 @@ export default function App() {
                   setProjects((prev) => [{ id: code, code, ...data }, ...prev]);
                   setSerials((prev) => ({
                     ...(prev || DEFAULT_SERIALS),
-                    projectNext: ((prev && prev.projectNext) || 111) + 1
+                    projectNext: ((prev && prev.projectNext) || 101) + 1
                   }));
                   recordActivity('Projects', 'Created Project', code, `Created project ${data.name}.`);
                 }}
@@ -14071,10 +14384,9 @@ export default function App() {
                 users={users}
                 nextTaskCode={nextTaskCode}
                 onCreateTask={handleCreateTask}
-                onUpdateTask={(id, patch) => {
-                  setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
-                  recordActivity('Tasks', 'Updated Task', id, `Updated task ${id}.`);
-                }}
+                onBulkCreateTasks={handleBulkCreateTasks}
+                onUpdateTask={handleUpdateTask}
+                onBatchAssignTasks={handleBatchAssignTasks}
                 onDeleteTask={(id) => {
                   setTasks((prev) => prev.filter((t) => t.id !== id));
                   recordActivity('Tasks', 'Deleted Task', id, `Deleted task ${id}.`);
@@ -14098,7 +14410,7 @@ export default function App() {
                   setEmergencyTasks((prev) => [{ id: code, code, createdDate: new Date().toLocaleDateString('en-CA'), ...payload }, ...prev]);
                   setSerials((prev) => ({
                     ...(prev || DEFAULT_SERIALS),
-                    emergencyNext: ((prev && prev.emergencyNext) || 105) + 1
+                    emergencyNext: ((prev && prev.emergencyNext) || 101) + 1
                   }));
                   setNotifications((prev) => [
                     {
@@ -14289,14 +14601,13 @@ export default function App() {
         <TaskDetailsDrawer
           task={selectedTask}
           project={selectedTaskProject}
+          employees={employees}
           currentUser={currentUser}
           onClose={() => setSelectedTaskId(null)}
           onTaskStatusChange={handleTaskStatusChange}
           onApproveTask={handleApproveSubmittedTask}
           onRescheduleTask={handleRescheduleSubmittedTask}
-          onUpdateTask={(id, patch) =>
-            setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)))
-          }
+          onUpdateTask={handleUpdateTask}
         />
 
         <NexoraAiAssistant
