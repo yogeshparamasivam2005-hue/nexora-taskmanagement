@@ -10,7 +10,14 @@ import {
   downloadTaskBulkTemplate,
   parseTaskUploadFile
 } from './utils/excelTasks';
-import importedTaskDataset from './data/importedTasks.json';
+import {
+  analyzeReportsAndAnswer,
+  speakVoiceReply,
+  stopVoiceReply,
+  startVoiceCapture,
+  isSpeechRecognitionSupported,
+  isSpeechSynthesisSupported
+} from './utils/reportAiAssistant';
 
 // ============================================================================
 // ERROR BOUNDARY FOR SAFE RUNTIME RECOVERY
@@ -493,9 +500,7 @@ const DEFAULT_PROJECTS = [
 
 const DEFAULT_TASKS = [];
 
-const DEFAULT_EMERGENCY_TASKS = Array.isArray(importedTaskDataset?.emergencyTasks)
-  ? importedTaskDataset.emergencyTasks
-  : [];
+const DEFAULT_EMERGENCY_TASKS = [];
 
 const DEFAULT_SERIALS = {
   clientPrefix: 'CLT',
@@ -507,7 +512,7 @@ const DEFAULT_SERIALS = {
   taskPrefix: 'TSK',
   taskNext: 101,
   emergencyPrefix: 'EMG',
-  emergencyNext: 1889
+  emergencyNext: 101
 };
 
 const DEFAULT_NOTIFICATIONS = [];
@@ -925,6 +930,33 @@ function Icon({ name, className = 'w-4 h-4' }) {
     filter: (
       <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
         <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+      </svg>
+    ),
+    mic: (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+        <line x1="12" y1="19" x2="12" y2="23" />
+        <line x1="8" y1="23" x2="16" y2="23" />
+      </svg>
+    ),
+    volume: (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+        <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+        <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+      </svg>
+    ),
+    volumeOff: (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+        <line x1="23" y1="9" x2="17" y2="15" />
+        <line x1="17" y1="9" x2="23" y2="15" />
+      </svg>
+    ),
+    sparkles: (
+      <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M12 3l1.912 5.813a2 2 0 0 0 1.275 1.275L21 12l-5.813 1.912a2 2 0 0 0-1.275 1.275L12 21l-1.912-5.813a2 2 0 0 0-1.275-1.275L3 12l5.813-1.912a2 2 0 0 0 1.275-1.275L12 3z" />
       </svg>
     )
   };
@@ -7376,9 +7408,38 @@ function ReportsView({
   const [filters, setFilters] = useState(INITIAL_REPORT_FILTERS);
   const [tasksReportPage, setTasksReportPage] = useState(1);
 
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiInput, setAiInput] = useState('');
+  const [aiThinking, setAiThinking] = useState(false);
+  const [aiMessages, setAiMessages] = useState(() => [
+    {
+      id: 'rep-ai-welcome',
+      sender: 'bot',
+      text: 'Ask me any question about your reports or click "Analyze Current Report". You can type or use the Speak button to ask questions and hear voice answers.',
+      speechText:
+        'Ask me any question about your reports or click Analyze Current Report. You can type or use the Speak button to ask questions and hear voice answers.',
+      time: formatClockNow()
+    }
+  ]);
+  const [voiceAutoSpeak, setVoiceAutoSpeak] = useState(true);
+  const [isListening, setIsListening] = useState(false);
+  const [interimTranscript, setInterimTranscript] = useState('');
+  const [voiceNotice, setVoiceNotice] = useState('');
+  const [speakingMsgId, setSpeakingMsgId] = useState(null);
+  const speechRecRef = useRef(null);
+
   useEffect(() => {
     setTasksReportPage(1);
   }, [filters, activeReport]);
+
+  useEffect(() => {
+    return () => {
+      try {
+        speechRecRef.current?.stop?.();
+      } catch {}
+      stopVoiceReply();
+    };
+  }, []);
   const [historyPopupTask, setHistoryPopupTask] = useState(null);
   const [empReschPopup, setEmpReschPopup] = useState(null);
   const [adminResetTarget, setAdminResetTarget] = useState(null);
@@ -8602,6 +8663,146 @@ function ReportsView({
     safePasswordChangeLogs.length
   ]);
 
+  const speakMessage = (msgId, speechText) => {
+    if (!isSpeechSynthesisSupported()) {
+      setVoiceNotice('Voice playback is not supported in this browser.');
+      return;
+    }
+    if (speakingMsgId === msgId) {
+      stopVoiceReply();
+      setSpeakingMsgId(null);
+      return;
+    }
+    speakVoiceReply(speechText, {
+      onStart: () => setSpeakingMsgId(msgId),
+      onEnd: () => setSpeakingMsgId((prev) => (prev === msgId ? null : prev)),
+      onError: () => setSpeakingMsgId((prev) => (prev === msgId ? null : prev))
+    });
+  };
+
+  const askReportAi = (questionText, { forceSpeak = false } = {}) => {
+    const clean = safeText(questionText).trim();
+    if (!clean || aiThinking) return;
+    setVoiceNotice('');
+    setAiOpen(true);
+
+    const userMsgId = `rep-u-${Date.now()}`;
+    setAiMessages((prev) => [
+      ...prev,
+      { id: userMsgId, sender: 'user', text: clean, time: formatClockNow() }
+    ]);
+    setAiInput('');
+    setAiThinking(true);
+
+    window.setTimeout(() => {
+      const reply = analyzeReportsAndAnswer(clean, {
+        activeReport,
+        currentUser,
+        projects: safeProjects,
+        clients: safeClients,
+        employees: safeEmployees,
+        users: safeUsers,
+        tasks: safeTasks,
+        emergencyTasks: safeEmergency,
+        reschedules: allRescheduleRecords,
+        passwordChanges: isAdmin ? safePasswordChangeLogs : [],
+        filteredTasks: activeReport === 'tasks' ? filteredTasksReport : undefined,
+        filteredProjects: activeReport === 'projects' ? filteredProjectsReport : undefined,
+        filteredClients: activeReport === 'clients' ? filteredClientsReport : undefined,
+        filteredEmergency: activeReport === 'emergency' ? filteredEmergencyReport : undefined,
+        filteredReschedules: activeReport === 'rescheduled' ? filteredRescheduleRecords : undefined
+      });
+      const botMsgId = `rep-b-${Date.now() + 1}`;
+      setAiMessages((prev) => [
+        ...prev,
+        {
+          id: botMsgId,
+          sender: 'bot',
+          text: reply.text,
+          speechText: reply.speechText,
+          time: formatClockNow()
+        }
+      ]);
+      setAiThinking(false);
+      if (forceSpeak || voiceAutoSpeak) {
+        speakMessage(botMsgId, reply.speechText);
+      }
+    }, 200);
+  };
+
+  const toggleReportVoiceMic = () => {
+    setVoiceNotice('');
+    if (isListening) {
+      try {
+        speechRecRef.current?.stop?.();
+      } catch {}
+      setIsListening(false);
+      setInterimTranscript('');
+      return;
+    }
+    if (!isSpeechRecognitionSupported()) {
+      setVoiceNotice('Voice microphone input is not supported in this browser. Try Chrome or Edge.');
+      return;
+    }
+    stopVoiceReply();
+    setSpeakingMsgId(null);
+    setInterimTranscript('');
+    setIsListening(true);
+    speechRecRef.current = startVoiceCapture({
+      onInterim: (interim) => setInterimTranscript(interim),
+      onResult: (transcript) => {
+        setIsListening(false);
+        setInterimTranscript('');
+        askReportAi(transcript, { forceSpeak: true });
+      },
+      onError: (errMsg) => {
+        setIsListening(false);
+        setInterimTranscript('');
+        setVoiceNotice(errMsg);
+      },
+      onEnd: () => {
+        setIsListening(false);
+      }
+    });
+  };
+
+  const reportContextLabel =
+    {
+      hub: 'All Reports & Analytics Hub',
+      tasks: 'Task Execution Report',
+      rescheduled: 'Reschedule Report',
+      projects: 'Project Delivery & Progress Report',
+      completed_projects: 'Completed Projects Report',
+      clients: 'Client Portfolio Report',
+      emergency: 'Emergency Client Tasks Audit Report',
+      employees: 'Employee Productivity Report',
+      managers: 'Team Leader Wise Project & Team Report',
+      manager_level: 'Manager Level Report',
+      password_changes: 'Password Change History Report'
+    }[activeReport] || 'Reports';
+
+  const reportAiQuickPrompts =
+    activeReport === 'emergency'
+      ? [
+          'Analyze current report',
+          'Which employees have the most emergency tasks?',
+          'Pending TL Approvals count?',
+          'Emergency logs for Barath S?'
+        ]
+      : activeReport === 'managers' || activeReport === 'manager_level'
+      ? [
+          'Analyze current report',
+          'Who is Manager and who are Team Leaders?',
+          'Projects under Balamurugan S?',
+          'Projects under Yogesh?'
+        ]
+      : [
+          'Analyze current report',
+          'Pending Emergency approvals?',
+          'Manager & Team Leader breakdown?',
+          'Projects by Country and Client?'
+        ];
+
   return (
     <div className="space-y-4">
       <div className="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3">
@@ -8637,49 +8838,235 @@ function ReportsView({
           </div>
         </div>
 
-        {activeReport !== 'hub' && (
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                const payload = getActiveExportPayload();
-                if (payload) {
-                  exportReportExcel(
-                    `${payload.baseName}.xls`,
-                    payload.title,
-                    activeFilterSummary,
-                    payload.headers,
-                    payload.rows
-                  );
-                }
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer shadow-xs"
-            >
-              <Icon name="download" className="w-3.5 h-3.5" />
-              Export Excel
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const payload = getActiveExportPayload();
-                if (payload) {
-                  exportReportPdf(
-                    `${payload.baseName}.pdf`,
-                    payload.title,
-                    activeFilterSummary,
-                    payload.headers,
-                    payload.rows
-                  );
-                }
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer shadow-xs"
-            >
-              <Icon name="download" className="w-3.5 h-3.5" />
-              Export PDF
-            </button>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              const nextOpen = !aiOpen;
+              setAiOpen(nextOpen);
+              if (!nextOpen) {
+                stopVoiceReply();
+                setSpeakingMsgId(null);
+              }
+            }}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-extrabold cursor-pointer transition ${
+              aiOpen
+                ? 'border-indigo-300 bg-indigo-600 text-white shadow-xs'
+                : 'border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700'
+            }`}
+          >
+            <Icon name="sparkles" className="w-3.5 h-3.5" />
+            <span>AI &amp; Voice Insights</span>
+          </button>
+          {activeReport !== 'hub' && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  const payload = getActiveExportPayload();
+                  if (payload) {
+                    exportReportExcel(
+                      `${payload.baseName}.xls`,
+                      payload.title,
+                      activeFilterSummary,
+                      payload.headers,
+                      payload.rows
+                    );
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer shadow-xs"
+              >
+                <Icon name="download" className="w-3.5 h-3.5" />
+                Export Excel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const payload = getActiveExportPayload();
+                  if (payload) {
+                    exportReportPdf(
+                      `${payload.baseName}.pdf`,
+                      payload.title,
+                      activeFilterSummary,
+                      payload.headers,
+                      payload.rows
+                    );
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer shadow-xs"
+              >
+                <Icon name="download" className="w-3.5 h-3.5" />
+                Export PDF
+              </button>
+            </>
+          )}
+        </div>
       </div>
+
+      {aiOpen && (
+        <div className="bg-white rounded-2xl border border-indigo-200/90 shadow-sm overflow-hidden">
+          <div className="px-4 py-3 bg-gradient-to-r from-indigo-50 via-sky-50 to-teal-50 border-b border-indigo-100 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5">
+              <span className="w-7 h-7 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                <Icon name="sparkles" className="w-4 h-4" />
+              </span>
+              <div>
+                <div className="text-xs sm:text-[13px] font-extrabold text-slate-900">
+                  AI Report Analyst &amp; Voice Assistant
+                </div>
+                <div className="text-[11px] text-slate-600">
+                  Analyzing: <span className="font-bold text-indigo-700">{reportContextLabel}</span>
+                </div>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => askReportAi('Analyze current report')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold cursor-pointer"
+              >
+                <Icon name="sparkles" className="w-3.5 h-3.5" />
+                Analyze Current Report
+              </button>
+              <button
+                type="button"
+                aria-pressed={voiceAutoSpeak}
+                onClick={() => {
+                  const next = !voiceAutoSpeak;
+                  setVoiceAutoSpeak(next);
+                  if (!next) {
+                    stopVoiceReply();
+                    setSpeakingMsgId(null);
+                  }
+                }}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-[11px] font-bold cursor-pointer ${
+                  voiceAutoSpeak
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-700'
+                    : 'border-slate-200 bg-white text-slate-600'
+                }`}
+              >
+                <Icon name={voiceAutoSpeak ? 'volume' : 'volumeOff'} className="w-3.5 h-3.5" />
+                <span>Voice Reply: {voiceAutoSpeak ? 'On' : 'Off'}</span>
+              </button>
+              {speakingMsgId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopVoiceReply();
+                    setSpeakingMsgId(null);
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-rose-600 text-white text-[11px] font-bold cursor-pointer"
+                >
+                  Stop Voice
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="p-4 space-y-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {reportAiQuickPrompts.map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  onClick={() => askReportAi(prompt)}
+                  className="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 text-[11px] font-bold cursor-pointer transition"
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
+
+            <div className="max-h-56 overflow-y-auto space-y-2 rounded-xl bg-slate-50/80 border border-slate-200/80 p-3">
+              {aiMessages.map((msg) => {
+                const isUser = msg.sender === 'user';
+                const isSpeaking = speakingMsgId === msg.id;
+                return (
+                  <div key={msg.id} className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}>
+                    <div
+                      className={`max-w-[90%] rounded-2xl px-3.5 py-2 text-xs whitespace-pre-line leading-relaxed ${
+                        isUser
+                          ? 'bg-indigo-600 text-white rounded-br-sm font-medium'
+                          : 'bg-white text-slate-800 border border-slate-200 rounded-bl-sm shadow-2xs'
+                      }`}
+                    >
+                      <div>{safeText(msg.text)}</div>
+                      {!isUser && (
+                        <div className="mt-1.5 pt-1.5 border-t border-slate-100 flex items-center justify-between gap-3">
+                          <span className="text-[10px] text-slate-400">{safeText(msg.time)}</span>
+                          <button
+                            type="button"
+                            onClick={() => speakMessage(msg.id, msg.speechText || msg.text)}
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold cursor-pointer ${
+                              isSpeaking
+                                ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-700'
+                            }`}
+                          >
+                            <Icon name={isSpeaking ? 'volumeOff' : 'volume'} className="w-3 h-3" />
+                            <span>{isSpeaking ? 'Stop Audio' : 'Listen'}</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+              {aiThinking && (
+                <div className="text-xs text-slate-500 font-medium px-2">Analyzing report data...</div>
+              )}
+            </div>
+
+            {voiceNotice && (
+              <div className="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-800">
+                {voiceNotice}
+              </div>
+            )}
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                askReportAi(aiInput);
+              }}
+              className="flex flex-wrap sm:flex-nowrap items-center gap-2"
+            >
+              <input
+                type="text"
+                aria-label="Ask AI about reports"
+                value={isListening && interimTranscript ? interimTranscript : aiInput}
+                onChange={(e) => setAiInput(e.target.value)}
+                placeholder={
+                  isListening
+                    ? 'Listening... speak your question about the reports'
+                    : 'Ask a question about these reports (or click Speak to use voice)...'
+                }
+                className="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+              <button
+                type="button"
+                aria-label={isListening ? 'Stop voice input' : 'Ask by voice'}
+                onClick={toggleReportVoiceMic}
+                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold cursor-pointer transition shrink-0 ${
+                  isListening
+                    ? 'border-rose-300 bg-rose-600 text-white animate-pulse'
+                    : 'border-slate-200 bg-slate-50 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700'
+                }`}
+              >
+                <Icon name="mic" className="w-3.5 h-3.5" />
+                <span>{isListening ? 'Listening...' : 'Speak'}</span>
+              </button>
+              <button
+                type="submit"
+                disabled={aiThinking || !aiInput.trim()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl tf-brand-btn text-white text-xs font-bold disabled:opacity-40 cursor-pointer shrink-0"
+              >
+                <Icon name="send" className="w-3.5 h-3.5" />
+                <span>Ask AI</span>
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
 
       {activeReport === 'hub' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -11632,7 +12019,10 @@ function NexoraAiAssistant({
   projects = [],
   tasks = [],
   emergencyTasks = [],
+  employees = [],
   users = [],
+  rescheduleLogs = [],
+  passwordChangeLogs = [],
   isOpen,
   setIsOpen,
   containerRef
@@ -11641,37 +12031,68 @@ function NexoraAiAssistant({
   const safeProjects = Array.isArray(projects) ? projects : [];
   const safeTasks = Array.isArray(tasks) ? tasks : [];
   const safeEmergency = Array.isArray(emergencyTasks) ? emergencyTasks : [];
+  const safeEmployees = Array.isArray(employees) ? employees : [];
   const safeUsers = Array.isArray(users) ? users : [];
+  const safeReschedules = Array.isArray(rescheduleLogs) ? rescheduleLogs : [];
+  const safePasswordChanges = Array.isArray(passwordChangeLogs) ? passwordChangeLogs : [];
 
   const [hovered, setHovered] = useState(false);
   const [periodicPrompt, setPeriodicPrompt] = useState(false);
   const [thinking, setThinking] = useState(false);
   const [inputText, setInputText] = useState('');
+  const [voiceAutoSpeak, setVoiceAutoSpeak] = useState(true);
+  const [isListening, setIsListening] = useState(false);
+  const [interimSpeech, setInterimSpeech] = useState('');
+  const [speakingMsgId, setSpeakingMsgId] = useState(null);
+  const [voiceError, setVoiceError] = useState('');
   const chipsContainerRef = useRef(null);
   const messagesEndRef = useRef(null);
+  const speechRecRef = useRef(null);
 
   const [messages, setMessages] = useState(() => [
     {
       id: 'welcome-msg',
       sender: 'bot',
-      text: "Hi! I'm the Nexora AI Assistant 👋 Pick a question below, or type your own and I'll do my best to help.",
+      text: "Hi! I'm the Nexora AI Report & Voice Assistant 👋 Pick a question below, type, or click the Mic button to ask about any report.",
+      speechText:
+        'Hi! I am the Nexora AI Report and Voice Assistant. Pick a question below, type, or click the microphone button to ask about any report.',
       time: formatClockNow()
     }
   ]);
 
   const quickPrompts = [
-    'Open / Solution Provided tasks?',
-    'Expected vs Work Done time?',
+    'Analyze all reports',
     'Pending Emergency approvals?',
-    'Project & Client summary?'
+    'Manager & Team Leader summary?',
+    'Projects by Country and Client?'
   ];
-  const isRoleAllowed = currentUser?.role === 'Team Leader' || currentUser?.role === 'Admin';
+  const isRoleAllowed =
+    currentUser?.role === 'Team Leader' ||
+    currentUser?.role === 'Admin' ||
+    currentUser?.role === 'Manager';
 
   const updateOpenState = (nextVal) => {
+    if (!nextVal) {
+      try {
+        speechRecRef.current?.stop?.();
+      } catch {}
+      stopVoiceReply();
+      setIsListening(false);
+      setSpeakingMsgId(null);
+    }
     if (typeof setIsOpen === 'function') {
       setIsOpen(nextVal);
     }
   };
+
+  useEffect(() => {
+    return () => {
+      try {
+        speechRecRef.current?.stop?.();
+      } catch {}
+      stopVoiceReply();
+    };
+  }, []);
 
   useEffect(() => {
     if (!enabled || !isRoleAllowed) {
@@ -11703,49 +12124,27 @@ function NexoraAiAssistant({
     });
   };
 
-  const generateWorkspaceReply = (rawQuestion) => {
-    const q = safeText(rawQuestion).toLowerCase();
-    const assignedCnt = safeTasks.filter((t) => t.status === 'Assigned').length;
-    const openCnt = safeTasks.filter((t) => t.status === 'Open').length;
-    const procCnt = safeTasks.filter((t) => t.status === 'Processing').length;
-    const solCnt = safeTasks.filter((t) => t.status === 'Solution Provided').length;
-    const closeCnt = safeTasks.filter((t) => t.status === 'Close').length;
-    const pendingEmg = safeEmergency.filter((e) => safeText(e.approvalStatus).includes('Pending'));
-
-    if (q.includes('time') || q.includes('expected') || q.includes('work done')) {
-      const expMins = safeTasks.reduce((sum, t) => sum + durationToMinutes(t.expectedTime), 0);
-      const workMins = safeTasks.reduce((sum, t) => sum + durationToMinutes(t.workDoneTime), 0);
-      return (
-        `⏱️ Expected vs Work Done Time:\n` +
-        `• Total Expected: ${expMins > 0 ? formatDurationLabel(minutesToHHMM(expMins)) : '—'}\n` +
-        `• Total Work Done: ${workMins > 0 ? formatDurationLabel(minutesToHHMM(workMins)) : '—'}`
-      );
+  const speakBotMessage = (msgId, speechText) => {
+    if (!isSpeechSynthesisSupported()) {
+      setVoiceError('Voice playback is not supported in this browser.');
+      return;
     }
-
-    if (q.includes('emergency') || q.includes('approval') || q.includes('urgent')) {
-      return `🚨 Pending TL Approvals: ${pendingEmg.length} out of ${safeEmergency.length} emergency task(s).`;
+    if (speakingMsgId === msgId) {
+      stopVoiceReply();
+      setSpeakingMsgId(null);
+      return;
     }
-
-    if (q.includes('project') || q.includes('client') || q.includes('summary')) {
-      return (
-        `📊 Workspace Summary:\n` +
-        `• Clients: ${safeClients.length}\n` +
-        `• Projects: ${safeProjects.length}\n` +
-        `• Tasks: ${safeTasks.length}\n` +
-        `• Users: ${safeUsers.length}`
-      );
-    }
-
-    return (
-      `📋 Task Pipeline:\n` +
-      `• Assigned: ${assignedCnt} | Open: ${openCnt} | Processing: ${procCnt}\n` +
-      `• Solution Provided: ${solCnt} | Close: ${closeCnt}`
-    );
+    speakVoiceReply(speechText, {
+      onStart: () => setSpeakingMsgId(msgId),
+      onEnd: () => setSpeakingMsgId((prev) => (prev === msgId ? null : prev)),
+      onError: () => setSpeakingMsgId((prev) => (prev === msgId ? null : prev))
+    });
   };
 
-  const sendMessage = (textToSend) => {
+  const sendMessage = (textToSend, { forceSpeak = false } = {}) => {
     const clean = safeText(textToSend).trim();
     if (!clean || thinking) return;
+    setVoiceError('');
 
     setMessages((prev) => [
       ...(Array.isArray(prev) ? prev : []),
@@ -11755,17 +12154,68 @@ function NexoraAiAssistant({
     setThinking(true);
 
     setTimeout(() => {
+      const reply = analyzeReportsAndAnswer(clean, {
+        activeReport: 'hub',
+        currentUser,
+        clients: safeClients,
+        projects: safeProjects,
+        tasks: safeTasks,
+        emergencyTasks: safeEmergency,
+        employees: safeEmployees,
+        users: safeUsers,
+        reschedules: safeReschedules,
+        passwordChanges: safePasswordChanges
+      });
+      const botMsgId = `b-${Date.now() + 1}`;
       setMessages((prev) => [
         ...(Array.isArray(prev) ? prev : []),
         {
-          id: `b-${Date.now() + 1}`,
+          id: botMsgId,
           sender: 'bot',
-          text: generateWorkspaceReply(clean),
+          text: reply.text,
+          speechText: reply.speechText,
           time: formatClockNow()
         }
       ]);
       setThinking(false);
-    }, 500);
+      if (forceSpeak || voiceAutoSpeak) {
+        speakBotMessage(botMsgId, reply.speechText);
+      }
+    }, 350);
+  };
+
+  const toggleVoiceMic = () => {
+    setVoiceError('');
+    if (isListening) {
+      try {
+        speechRecRef.current?.stop?.();
+      } catch {}
+      setIsListening(false);
+      setInterimSpeech('');
+      return;
+    }
+    if (!isSpeechRecognitionSupported()) {
+      setVoiceError('Voice input requires Chrome, Edge, or Safari.');
+      return;
+    }
+    stopVoiceReply();
+    setSpeakingMsgId(null);
+    setInterimSpeech('');
+    setIsListening(true);
+    speechRecRef.current = startVoiceCapture({
+      onInterim: (interim) => setInterimSpeech(interim),
+      onResult: (transcript) => {
+        setIsListening(false);
+        setInterimSpeech('');
+        sendMessage(transcript, { forceSpeak: true });
+      },
+      onError: (errMsg) => {
+        setIsListening(false);
+        setInterimSpeech('');
+        setVoiceError(errMsg);
+      },
+      onEnd: () => setIsListening(false)
+    });
   };
 
   const showAboveBubble = !isOpen && (hovered || periodicPrompt);
@@ -11790,21 +12240,42 @@ function NexoraAiAssistant({
                 </div>
                 <div className="min-w-0">
                   <div className="text-[13px] font-extrabold leading-tight truncate">Nexora AI Assistant</div>
-                  <div className="text-[10.5px] text-white/85 mt-0.5 truncate">Usually replies instantly</div>
+                  <div className="text-[10.5px] text-white/85 mt-0.5 truncate">
+                    {isListening ? 'Listening...' : 'Report Analysis & Voice Enabled'}
+                  </div>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => updateOpenState(false)}
-                className="p-1.5 rounded-lg hover:bg-white/15 text-white shrink-0 cursor-pointer"
-              >
-                <Icon name="x" className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  title={voiceAutoSpeak ? 'Mute Voice Replies' : 'Enable Voice Replies'}
+                  aria-label="Toggle voice replies"
+                  onClick={() => {
+                    const next = !voiceAutoSpeak;
+                    setVoiceAutoSpeak(next);
+                    if (!next) {
+                      stopVoiceReply();
+                      setSpeakingMsgId(null);
+                    }
+                  }}
+                  className="p-1.5 rounded-lg hover:bg-white/15 text-white cursor-pointer"
+                >
+                  <Icon name={voiceAutoSpeak ? 'volume' : 'volumeOff'} className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updateOpenState(false)}
+                  className="p-1.5 rounded-lg hover:bg-white/15 text-white cursor-pointer"
+                >
+                  <Icon name="x" className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
             <div className="p-3.5 space-y-2.5 max-h-72 overflow-y-auto bg-slate-50/70">
               {(Array.isArray(messages) ? messages : []).map((msg) => {
                 const isUser = msg.sender === 'user';
+                const isSpeaking = speakingMsgId === msg.id;
                 return (
                   <div key={msg.id} className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}>
                     <div
@@ -11814,7 +12285,17 @@ function NexoraAiAssistant({
                           : 'bg-white text-slate-800 border border-slate-200/80 rounded-bl-sm'
                       }`}
                     >
-                      {safeText(msg.text)}
+                      <div>{safeText(msg.text)}</div>
+                      {!isUser && (
+                        <button
+                          type="button"
+                          onClick={() => speakBotMessage(msg.id, msg.speechText || msg.text)}
+                          className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-bold text-indigo-600 hover:underline cursor-pointer"
+                        >
+                          <Icon name={isSpeaking ? 'volumeOff' : 'volume'} className="w-3 h-3" />
+                          <span>{isSpeaking ? 'Stop Audio' : 'Listen'}</span>
+                        </button>
+                      )}
                     </div>
                     <span className="text-[10px] text-slate-400 mt-1 px-1">{safeText(msg.time)}</span>
                   </div>
@@ -11862,20 +12343,38 @@ function NexoraAiAssistant({
               </button>
             </div>
 
+            {voiceError && (
+              <div className="px-3 py-1.5 bg-amber-50 border-t border-amber-200 text-[10.5px] font-semibold text-amber-800">
+                {voiceError}
+              </div>
+            )}
+
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 sendMessage(inputText);
               }}
-              className="p-2.5 bg-white border-t border-slate-200/80 flex items-center gap-2"
+              className="p-2.5 bg-white border-t border-slate-200/80 flex items-center gap-1.5"
             >
               <input
                 type="text"
-                value={inputText}
+                value={isListening && interimSpeech ? interimSpeech : inputText}
                 onChange={(e) => setInputText(e.target.value)}
-                placeholder="Type your question..."
-                className="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                placeholder={isListening ? 'Listening... speak now' : 'Ask about reports or click Mic...'}
+                className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"
               />
+              <button
+                type="button"
+                aria-label={isListening ? 'Stop voice input' : 'Ask by voice'}
+                onClick={toggleVoiceMic}
+                className={`p-2 rounded-xl border cursor-pointer shrink-0 ${
+                  isListening
+                    ? 'border-rose-300 bg-rose-600 text-white animate-pulse'
+                    : 'border-slate-200 bg-slate-50 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700'
+                }`}
+              >
+                <Icon name="mic" className="w-4 h-4" />
+              </button>
               <button
                 type="submit"
                 disabled={thinking || !inputText.trim()}
@@ -11883,7 +12382,7 @@ function NexoraAiAssistant({
                   background:
                     'linear-gradient(135deg, var(--tf-primary, #4f46e5), var(--tf-secondary, #0d9488))'
                 }}
-                className="p-2.5 rounded-xl hover:opacity-95 disabled:opacity-40 text-white cursor-pointer"
+                className="p-2 rounded-xl hover:opacity-95 disabled:opacity-40 text-white cursor-pointer shrink-0"
               >
                 <Icon name="send" className="w-4 h-4" />
               </button>
@@ -12605,16 +13104,15 @@ export default function App() {
     );
   });
   const [emergencyTasks, setEmergencyTasks] = useState(() => {
+    if (typeof window !== 'undefined' && !window.localStorage.getItem('tf_clear_emergency_v10')) {
+      window.localStorage.setItem('tf_clear_emergency_v10', '1');
+      window.localStorage.removeItem(STORAGE_KEYS.EMERGENCY_TASKS);
+      return [];
+    }
     const loaded = loadPersistentState(STORAGE_KEYS.EMERGENCY_TASKS, DEFAULT_EMERGENCY_TASKS);
-    const normalized = (Array.isArray(loaded) ? loaded : []).map((e) =>
+    return (Array.isArray(loaded) ? loaded : []).map((e) =>
       e?.approvalStatus === 'Rejected' ? { ...e, approvalStatus: 'Rescheduled' } : e
     );
-    if (typeof window !== 'undefined' && !window.localStorage.getItem('tf_imported_emg_v7')) {
-      window.localStorage.setItem('tf_imported_emg_v7', '1');
-      const existingIds = new Set(normalized.map((e) => e?.id));
-      return [...normalized, ...DEFAULT_EMERGENCY_TASKS.filter((e) => !existingIds.has(e.id))];
-    }
-    return normalized;
   });
   const [users, setUsers] = useState(() => {
     const loaded = loadPersistentState(STORAGE_KEYS.USERS, DEFAULT_USERS);
@@ -12653,14 +13151,16 @@ export default function App() {
   );
   const [serials, setSerials] = useState(() => {
     const loaded = loadPersistentState(STORAGE_KEYS.SERIALS, DEFAULT_SERIALS);
+    let nextSerials = loaded || DEFAULT_SERIALS;
     if (typeof window !== 'undefined' && !window.localStorage.getItem('tf_clear_task_serial_v9')) {
       window.localStorage.setItem('tf_clear_task_serial_v9', '1');
-      return {
-        ...(loaded || DEFAULT_SERIALS),
-        taskNext: 101
-      };
+      nextSerials = { ...nextSerials, taskNext: 101 };
     }
-    return loaded;
+    if (typeof window !== 'undefined' && !window.localStorage.getItem('tf_clear_emergency_serial_v10')) {
+      window.localStorage.setItem('tf_clear_emergency_serial_v10', '1');
+      nextSerials = { ...nextSerials, emergencyNext: 101 };
+    }
+    return nextSerials;
   });
   const [notifications, setNotifications] = useState(() =>
     loadPersistentState(STORAGE_KEYS.NOTIFICATIONS, DEFAULT_NOTIFICATIONS).map((n) => ({
@@ -14618,7 +15118,10 @@ export default function App() {
           projects={projects}
           tasks={tasks}
           emergencyTasks={emergencyTasks}
+          employees={employees}
           users={safeUsersDirectory}
+          rescheduleLogs={rescheduleLogs}
+          passwordChangeLogs={passwordChangeLogs}
           isOpen={aiChatOpen}
           setIsOpen={setAiChatOpen}
           containerRef={aiRef}
